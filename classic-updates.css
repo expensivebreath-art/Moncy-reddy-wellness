@@ -112,3 +112,86 @@ body .classic-editor :is(input, textarea) {
     font-size: .76rem;
   }
 }
+
+.time-greeting {
+  color: var(--ink);
+  font-size: clamp(.9rem, 3.8vw, 1.15rem);
+  font-weight: 700;
+  line-height: 1.2;
+  margin-bottom: 4px;
+}
+
+@media (max-width: 720px) {
+  .topbar > div:first-child { max-width: none !important; }
+  body[data-skin] .sidebar {
+    position: fixed;
+    inset: auto 12px calc(10px + env(safe-area-inset-bottom)) !important;
+    width: auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  body[data-skin] .sidebar #nav {
+    display: grid !important;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 1px !important;
+    margin: 0 !important;
+    padding: 4px !important;
+    min-height: 60px;
+    border: 1px solid var(--control-border);
+    border-radius: 22px;
+    background: var(--dialog-surface);
+    box-shadow: 0 10px 28px #0005;
+    overflow: visible;
+  }
+  body[data-skin] .sidebar #nav .nav-item {
+    flex-direction: column;
+    gap: 3px;
+    margin: 0;
+    padding: 4px 0;
+    min-height: 50px;
+    border: 0;
+    border-radius: 16px;
+    background: transparent;
+    font-size: .94rem;
+    line-height: 1.1;
+  }
+  body[data-skin] .sidebar #nav .nav-item span {
+    display: block !important;
+    font-size: clamp(.58rem, 2.7vw, .76rem);
+    white-space: nowrap;
+  }
+  body[data-skin] .sidebar #nav .nav-item.active,
+  body[data-skin] .sidebar #nav #moreNavButton[aria-expanded="true"] {
+    color: #ffd0e5;
+    background: var(--control-selected);
+  }
+  body[data-skin]:has(.more-nav-dialog[open]) .sidebar #nav .nav-item.active {
+    background: transparent;
+    color: var(--dialog-text);
+  }
+  body .more-nav-dialog {
+    position: fixed;
+    inset: auto 12px calc(80px + env(safe-area-inset-bottom));
+    margin: 0;
+    width: auto;
+    max-width: none;
+    max-height: calc(100dvh - 100px - env(safe-area-inset-bottom));
+    padding: 12px;
+    border-radius: 22px;
+    box-shadow: 0 12px 32px #0005;
+  }
+  .more-nav-dialog::backdrop { background: transparent; }
+  .more-nav-dialog header { margin-bottom: 6px; }
+  .more-nav-dialog h2 { font-size: 1.05rem; }
+  .more-nav-dialog nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body[data-skin] .more-nav-dialog .nav-item {
+    border: 0;
+    border-radius: 12px;
+    padding: 8px;
+    background: transparent;
+    text-align: left;
+    font-size: .92rem;
+  }
+}

@@ -21,7 +21,30 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 
 document.addEventListener('DOMContentLoaded', () => {
+  const greeting = document.getElementById('timeGreeting');
+  const dateLabel = document.getElementById('todayLabel');
+
+  function refreshGreeting() {
+    if (!greeting || !dateLabel) return;
+    const now = new Date();
+    const hour = now.getHours();
+    const period = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+    greeting.textContent = `Good ${period}, Moncy`;
+    if (dateLabel.textContent) {
+      dateLabel.textContent = now.toLocaleDateString(undefined, {
+        weekday: 'long', month: 'long', day: 'numeric'
+      });
+    }
+  }
+
+  refreshGreeting();
+  setInterval(refreshGreeting, 60_000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshGreeting();
+  });
+
   const more = document.getElementById('moreNavButton');
+  if (!more) return;
   const dialog = document.createElement('dialog');
   dialog.id = 'moreNavDialog';
   dialog.className = 'more-nav-dialog';
@@ -30,7 +53,21 @@ document.addEventListener('DOMContentLoaded', () => {
   const sections = dialog.querySelector('nav');
   while (more.nextElementSibling) sections.append(more.nextElementSibling);
   document.body.append(dialog);
-  more.addEventListener('click', () => dialog.showModal());
+  more.setAttribute('aria-controls', dialog.id);
+  more.setAttribute('aria-expanded', 'false');
+  more.addEventListener('click', () => {
+    dialog.showModal();
+    more.setAttribute('aria-expanded', 'true');
+  });
+  dialog.addEventListener('close', () => more.setAttribute('aria-expanded', 'false'));
+  dialog.addEventListener('click', event => {
+    if (event.target !== dialog) return;
+    const bounds = dialog.getBoundingClientRect();
+    if (event.clientX < bounds.left || event.clientX > bounds.right ||
+        event.clientY < bounds.top || event.clientY > bounds.bottom) {
+      dialog.close();
+    }
+  });
   sections.addEventListener('click', event => {
     if (event.target.closest('.nav-item')) dialog.close();
   }, true);
