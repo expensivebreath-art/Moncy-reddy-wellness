@@ -34,3 +34,16 @@ body[data-skin=space] .btn.primary{background:linear-gradient(135deg,#9cc0ff,#7a
 body.pm-ready .bloom-cat-scene,body.pm-ready .solar-scene{display:none!important}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}html{scroll-behavior:auto}}
 .journal-saved-photos{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.journal-saved-photos img{width:92px;height:92px;object-fit:cover;border-radius:12px;border:1px solid var(--pm-line)}.entry-item audio{display:block;width:min(360px,100%);margin:8px 0}
+
+/* ===== Moncy redesign: underline nav tabs + glass hero actions (chosen Dec 2026) ===== */
+@media(max-width:720px){
+.sidebar nav{gap:16px !important}
+.nav-item{background:transparent !important;box-shadow:none !important;border-radius:0 !important;border-bottom:2px solid transparent !important;padding:8px 6px 10px !important;transform:none !important}
+.nav-item:hover{transform:none !important}
+.nav-item.active,.nav-item:hover{background:transparent !important;box-shadow:none !important;border-bottom-color:var(--rose) !important}
+}
+.welcome-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.welcome-actions .btn.soft{border:1px solid rgba(199,121,139,.28) !important;background:rgba(199,121,139,.1) !important;color:#7a4a56 !important;box-shadow:none !important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.welcome-actions .btn.soft:hover{background:rgba(199,121,139,.18) !important}
+body[data-theme="dark"] .welcome-actions .btn.soft{border-color:rgba(255,255,255,.32) !important;background:rgba(255,255,255,.12) !important;color:#ffeef5 !important}
+body[data-theme="dark"] .welcome-actions .btn.soft:hover{background:rgba(255,255,255,.2) !important}
