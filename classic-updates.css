@@ -195,3 +195,36 @@ body .classic-editor :is(input, textarea) {
     font-size: .92rem;
   }
 }
+
+#notifyBtn { display: inline-grid; place-items: center; }
+body .notification-dialog {
+  width: min(420px, calc(100vw - 28px));
+  max-height: calc(100dvh - 32px);
+  padding: 18px;
+  border: 1px solid var(--control-border);
+  border-radius: 24px;
+  background: var(--dialog-surface);
+  color: var(--dialog-text);
+  overflow: auto;
+}
+.notification-dialog[open] { animation: notification-in .23s ease-out both; }
+.notification-dialog::backdrop { background: #110a14a8; }
+.notification-dialog header, .notification-dialog .setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.notification-dialog h2 { margin: 0; }
+.notification-dialog .setting-row { padding: 8px 0; min-height: 44px; }
+.notification-dialog .toggle-control { flex-shrink: 0; }
+.notification-dialog .setting-row p { margin: 3px 0; font-size: .78rem; }
+.notification-dialog .notification-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.notification-dialog [role="status"] { margin: 12px 0 4px; font-size: .85rem; }
+@keyframes notification-in {
+  from { opacity: 0; transform: translateY(12px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notification-dialog[open] { animation: none; }
+}

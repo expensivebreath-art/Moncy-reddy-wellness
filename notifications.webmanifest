@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Moncy Reddy Wellness",
+  "short_name": "Moncy Wellness",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#231321",
+  "background_color": "#231321",
+  "icons": [
+    {
+      "src": "assets/moncy-wellness-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

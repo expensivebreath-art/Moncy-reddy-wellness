@@ -1,14 +1,30 @@
 /* One scheduler and one permission handler for every reminder category. */
 (function(){
  'use strict';
- const sent=new Set(),inFlight=new Set(),pending=new Set();let workerPromise,running=false,ready=false,lastError='';
+ const sent=new Set(),inFlight=new Set();
+ let workerPromise,running=false,ready=false,saving=false,testing=false,lastError='';
+ const appleMobile=()=>/iPhone|iPad|iPod/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const installNeeded=()=>appleMobile()&&!navigator.standalone&&!window.matchMedia('(display-mode: standalone)').matches;
+ const unavailable=()=>installNeeded()?'On iPhone or iPad, open this site in Safari, choose Share → Add to Home Screen, then open it from the new icon.':'Notifications need HTTPS and a browser that supports them.';
  const supported=()=>isSecureContext&&'Notification'in window;
  const permission=()=>supported()?Notification.permission:'unsupported';
  function sync(){
   if(typeof state==='undefined')return;
-  document.querySelectorAll('[data-notify-pref]').forEach(input=>{if(!pending.has(input.dataset.notifyPref))input.checked=state.preferences?.notifications?.[input.dataset.notifyPref]===true;});
-  const status=document.getElementById('notificationStatus');
-  if(status)status.textContent=lastError||(permission()==='granted'?'Browser permission allowed. Selected reminders run while this page can run.':permission()==='denied'?'Notifications are blocked in your browser settings. Saved choices will work after you allow this site.':permission()==='unsupported'?'Notifications need HTTPS and a supported browser.':'Browser permission has not been granted. Enable a category or use the bell to request it.');
+  document.querySelectorAll('[data-notify-pref]').forEach(input=>{
+   input.disabled=saving;
+   if(!saving)input.checked=state.preferences?.notifications?.[input.dataset.notifyPref]===true;
+  });
+  const current=permission();
+  const message=lastError||(current==='granted'
+   ?'Notifications are allowed. Scheduled reminders need this site to be open.'
+   :current==='denied'?'Notifications are blocked. Allow them in your browser or device settings, then try again.'
+   :current==='unsupported'||installNeeded()?unavailable():'Allow notifications, then choose the reminders you want.');
+  for(const id of ['notificationStatus','notificationDialogStatus']){
+   const status=document.getElementById(id);
+   if(status)status.textContent=message;
+  }
+  const allow=document.getElementById('allowNotifications');
+  if(allow)allow.hidden=current==='granted';
  }
  async function worker(){
   if(!('serviceWorker'in navigator))return null;
@@ -29,10 +45,14 @@
   const options={body:item.body,tag:'moncy:'+item.key,icon:new URL('assets/moncy-wellness-logo.svg',document.baseURI).href,data:{view:item.view||'home'}};
   try{
    const registration=await worker();
-   if(registration?.showNotification)await registration.showNotification(item.title,options);
-   else {const notification=new Notification(item.title,options);notification.onclick=()=>{window.focus();switchView(item.view||'home');notification.close();};}
+   if(registration?.showNotification){
+    try{await registration.showNotification(item.title,options);lastError='';return true;}
+    catch(_){/* Desktop browsers may still support direct notifications. */}
+   }
+   const notification=new Notification(item.title,options);
+   notification.onclick=()=>{window.focus();switchView(item.view||'home');notification.close();};
    lastError='';return true;
-  }catch(_){lastError='This browser could not show a notification. Try HTTPS, or an installed website app on your phone.';sync();return false;}
+  }catch(_){lastError='This browser could not show a notification. Check your browser and device notification settings.';sync();return false;}
  }
  async function sendOnce(item){
   const storageKey='moncy-notification-v2:'+item.key;
@@ -52,27 +72,72 @@
   }catch(_){lastError='A reminder could not be checked. Please retry.';}finally{running=false;sync();}
  }
  async function request(){
-  if(!supported()){lastError='Notifications need HTTPS and a supported browser.';sync();return false;}
+  if(!supported()||installNeeded()){lastError=unavailable();sync();return false;}
   try{
    const result=Notification.permission==='default'?await Notification.requestPermission():Notification.permission;
-   lastError=result==='granted'?'':result==='denied'?'Notifications are blocked. Allow this site in your browser settings.':'Permission was not granted. Your reminder remains off.';
+   lastError=result==='granted'?'':result==='denied'?'Notifications are blocked. Allow this site in your browser settings.':'Permission was not granted. Tap Allow notifications to try again.';
    sync();return result==='granted';
   }catch(_){lastError='The permission request could not open. Try your browser settings.';sync();return false;}
  }
  function openView(view){if(ready){switchView(view);if(view==='home')document.querySelector('.mood-check, #stateOfMind')?.scrollIntoView({behavior:'smooth',block:'center'});}}
+ async function savePreference(key,enabled,previous){
+  state.preferences.notifications[key]=enabled;
+  try{if(await saveState()!==false)return true;}
+  catch(_){/* Restore the previous choice when saving fails. */}
+  state.preferences.notifications[key]=previous;
+  lastError='The reminder choice could not be saved. Please try again.';
+  return false;
+ }
+ async function testNotification(event){
+  if(testing)return;
+  testing=true;
+  const button=event.currentTarget;
+  button.disabled=true;
+  try{
+   if(await request()&&await show({key:'test:'+Date.now(),title:'Moncy Wellness test notification',body:'Notifications are working on this device.',view:'settings'})){
+    lastError='Test sent. If you did not see a banner, check Notification Center and Focus or Do Not Disturb.';
+    toast('Test notification sent.');
+   }
+  }finally{testing=false;button.disabled=false;sync();}
+ }
+ function createDialog(bell){
+  const dialog=document.createElement('dialog');
+  dialog.id='notificationDialog';
+  dialog.className='notification-dialog';
+  dialog.setAttribute('aria-labelledby','notificationTitle');
+  dialog.innerHTML='<header><h2 id="notificationTitle">Notifications</h2><form method="dialog"><button class="btn soft small" aria-label="Close notifications">Close</button></form></header><p>Choose the reminders you want to receive.</p><div class="notification-actions"><button type="button" class="btn soft small" id="allowNotifications">Allow notifications</button><button type="button" class="btn soft small" id="dialogTestNotification">Send test notification</button></div><p id="notificationDialogStatus" role="status"></p><div class="notification-options"></div>';
+  const options=dialog.querySelector('.notification-options');
+  document.querySelectorAll('[data-notify-pref]').forEach(input=>{
+   const row=input.closest('.setting-row').cloneNode(true);
+   options.append(row);
+   const name=row.querySelector('strong').textContent;
+   row.querySelector('input').setAttribute('aria-label',name);
+   input.setAttribute('aria-label',name);
+  });
+  document.body.append(dialog);
+  dialog.querySelector('#allowNotifications').addEventListener('click',async()=>{if(await request())check();});
+  dialog.querySelector('#dialogTestNotification').addEventListener('click',testNotification);
+  dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
+  bell.addEventListener('click',()=>{sync();dialog.showModal();});
+ }
  function init(){
+  const bell=document.getElementById('notifyBtn');
+  if(bell&&document.createElement)createDialog(bell);
   document.querySelectorAll('[data-notify-pref]').forEach(input=>input.addEventListener('change',async()=>{
-   const key=input.dataset.notifyPref,enabled=input.checked,previous=state.preferences?.notifications?.[key]===true;
-   pending.add(key);input.disabled=true;
+   if(saving)return;
+   const key=input.dataset.notifyPref,enabled=input.checked,previous=state.preferences.notifications[key]===true;
+   saving=true;
+   sync();
    try{
-    if(enabled&&!await request()){input.checked=previous;return;}
-    state.preferences.notifications[key]=enabled;
-    if(await saveState()===false){state.preferences.notifications[key]=previous;input.checked=previous;return;}
-    toast(enabled?'Reminder enabled.':'Reminder turned off.');
-   }finally{pending.delete(key);input.disabled=false;sync();}
+    if(enabled&&!await request())return;
+    if(await savePreference(key,enabled,previous)){
+     lastError='';
+     toast(enabled?'Reminder enabled.':'Reminder turned off.');
+     if(enabled)void check();
+    }
+   }finally{saving=false;sync();}
   }));
-  document.getElementById('notifyBtn')?.addEventListener('click',async()=>{if(await request()){switchView('settings');document.getElementById('tabReminders')?.click();document.getElementById('notificationStatus')?.scrollIntoView({behavior:'smooth',block:'center'});toast('Choose reminder categories in Settings.');}});
-  document.getElementById('testNotification')?.addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;try{if(await request()&&await show({key:'test',title:'Moncy wellness · test notification',body:'Notifications are working in this browser.',view:'settings'}))toast('Test notification sent.');}finally{button.disabled=false;sync();}});
+  document.getElementById('testNotification')?.addEventListener('click',testNotification);
   const render=window.renderAll;window.renderAll=function(){render.apply(this,arguments);sync();};
   document.addEventListener('visibilitychange',()=>{sync();if(!document.hidden)check();});window.addEventListener('focus',()=>{sync();check();});
   navigator.serviceWorker?.addEventListener('message',event=>{if(event.data?.type==='moncy-reminder-open'&&['home','journal','health','settings'].includes(event.data.view))openView(event.data.view);});
