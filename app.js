@@ -9,6 +9,7 @@ const fmt = d => { if(!d) return ''; const date = new Date(`${d}T12:00:00`); ret
 const blankState = () => ({periods:[],periodLogs:[],medications:[],water:{goal:2000,logs:[]},checkins:[],journal:[],planner:[],goals:[],favourites:[],letters:[],quickNotes:[],garden:[],comfortNotes:[],memories:[],profile:{photo:''},skills:{status:{},removed:[],custom:[],practice:{}},requests:[],sanctuary:{reflections:[],goodThings:[]},mindEntries:[],preferences:{appearance:'dark',skin:'bloom',themeCursors:{space:'galaxy',bloom:'petal'},notifications:{checkin:false,period:false,medication:false,hydration:false,journal:false,sleep:false}}});
 let cycleCalendarMonth = new Date(new Date().getFullYear(),new Date().getMonth(),1);
 let state = blankState(), lastAppliedUpdatedAt = null, saveQueue = Promise.resolve(), saveInProgress = false, pendingRemoteUpdate = false, selectedMood = 'Okay';
+const knownRecordIds=new Set();function recordKey(group,id){return group+':'+id}function rememberRecords(){for(const [group,items] of Object.entries(state)){if(Array.isArray(items))for(const item of items)if(item?.id)knownRecordIds.add(recordKey(group,item.id));}for(const item of state.water?.logs||[])if(item?.id)knownRecordIds.add(recordKey('water.logs',item.id));}function stampNewRecords(){for(const [group,items] of Object.entries(state)){if(!Array.isArray(items))continue;for(const item of items){if(!item?.id||knownRecordIds.has(recordKey(group,item.id)))continue;if(!item.createdAt&&!item.at)item.createdAt=new Date().toISOString();item.timeZone ||= Intl.DateTimeFormat().resolvedOptions().timeZone;}}for(const item of state.water?.logs||[])if(item?.id&&!knownRecordIds.has(recordKey('water.logs',item.id))){item.at ||= new Date().toISOString();item.timeZone ||= Intl.DateTimeFormat().resolvedOptions().timeZone;}}
 function toast(message){const t=$('toast');t.textContent=message;t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove('show'),2800)}
 document.getElementById('sixDigitSyncForm')?.addEventListener('submit',event=>{event.preventDefault();toast('Synced')});
 function escapeHTML(v=''){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -18,13 +19,13 @@ async function loadState(){
   let {data,error}=await client.from('wellness_state').select('state,updated_at').eq('id',1).maybeSingle();
   if(error)throw error;
   if(!data){const {error:insertError}=await client.from('wellness_state').upsert({id:1,state:blankState(),updated_at:new Date().toISOString()},{onConflict:'id',ignoreDuplicates:true});if(insertError)throw insertError;({data,error}=await client.from('wellness_state').select('state,updated_at').eq('id',1).single());if(error)throw error;}
-  state=normalizeState(data?.state);lastAppliedUpdatedAt=data?.updated_at||null;
+  state=normalizeState(data?.state);rememberRecords();lastAppliedUpdatedAt=data?.updated_at||null;
 }
 async function refreshSharedState(){
   if(!client)return;
   const {data,error}=await client.from('wellness_state').select('state,updated_at').eq('id',1).maybeSingle();
   if(error)throw error;
-  if(data&&data.updated_at!==lastAppliedUpdatedAt){state=normalizeState(data.state);lastAppliedUpdatedAt=data.updated_at;renderAll();applyMoodAmbience();applyAppearance(state.preferences?.appearance||'light');window.applyMoncySkin?.(state.preferences?.skin||'blush');window.applyThemeCursor?.();}
+  if(data&&data.updated_at!==lastAppliedUpdatedAt){state=normalizeState(data.state);rememberRecords();lastAppliedUpdatedAt=data.updated_at;renderAll();applyMoodAmbience();applyAppearance(state.preferences?.appearance||'light');window.applyMoncySkin?.(state.preferences?.skin||'blush');window.applyThemeCursor?.();}
 }
 function subscribeSharedState(){
   if(!client)return;
@@ -33,27 +34,27 @@ function subscribeSharedState(){
     if(!row||!row.state)return;
     if(saveInProgress){pendingRemoteUpdate=true;return;}
     if(row.updated_at===lastAppliedUpdatedAt)return;
-    state=normalizeState(row.state);lastAppliedUpdatedAt=row.updated_at||null;renderAll();applyMoodAmbience();applyAppearance(state.preferences?.appearance||'light');window.applyMoncySkin?.(state.preferences?.skin||'blush');window.applyThemeCursor?.();
+    state=normalizeState(row.state);rememberRecords();lastAppliedUpdatedAt=row.updated_at||null;renderAll();applyMoodAmbience();applyAppearance(state.preferences?.appearance||'light');window.applyMoncySkin?.(state.preferences?.skin||'blush');window.applyThemeCursor?.();
   }).subscribe(status=>{const el=$('settingsStorageStatus');if(el)el.textContent=status==='SUBSCRIBED'?'Connected · Live sync':status==='CHANNEL_ERROR'?'Connection error':status==='TIMED_OUT'?'Connection timed out':'Connecting…';});
 }
 async function saveState(){
   if(!client){toast('Cloud is not connected. Your changes were not saved.');return false;}
-  const snapshot=JSON.parse(JSON.stringify(state));
+  stampNewRecords();const snapshot=JSON.parse(JSON.stringify(state));
   saveQueue=saveQueue.then(async()=>{
     saveInProgress=true;
     const updatedAt=new Date().toISOString();
     const {error}=await client.from('wellness_state').upsert({id:1,state:snapshot,updated_at:updatedAt},{onConflict:'id'});
     saveInProgress=false;
     if(error){toast('Could not save to cloud: '+error.message);return false;}
-    lastAppliedUpdatedAt=updatedAt;renderAll();
+    lastAppliedUpdatedAt=updatedAt;rememberRecords();renderAll();
     if(pendingRemoteUpdate){pendingRemoteUpdate=false;try{await refreshSharedState()}catch(e){console.error('Could not refresh shared data',e)}}
     return true;
   }).catch(error=>{saveInProgress=false;toast('Could not save to cloud: '+error.message);return false;});
   return saveQueue;
 }
 function setStorageStatus(){const el=$('settingsStorageStatus');if(el)el.textContent=cloudConfigured?'Connecting…':'Not configured';}
-function showApp(){ $('authView').classList.add('hidden');$('appView').classList.remove('hidden');setStorageStatus();$('todayLabel').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});applyAppearance(state.preferences?.appearance||'light');window.applyMoncySkin?.(state.preferences?.skin||'blush');renderAll();applyMoodAmbience();subscribeSharedState();}
-function showAuth(message=''){ $('appView').classList.add('hidden');$('authView').classList.remove('hidden');if(message)$('authMessage').textContent=message; }
+function showApp(){ window.MoncyCloudReady=true;$('authView').classList.add('hidden');$('appView').classList.remove('hidden');setStorageStatus();$('todayLabel').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});applyAppearance(state.preferences?.appearance||'light');window.applyMoncySkin?.(state.preferences?.skin||'blush');renderAll();applyMoodAmbience();subscribeSharedState();window.MoncyNotifications?.loaded();window.dispatchEvent(new Event('moncy-cloud-ready'));}
+function showAuth(message=''){ window.MoncyCloudReady=false;$('appView').classList.add('hidden');$('authView').classList.remove('hidden');if(message)$('authMessage').textContent=message; }
 async function start(){
   if(!cloudConfigured){$('connectionTitle').textContent='Cloud setup needed';showAuth('Supabase could not load. Check your internet connection and supabase-config.js.');return}
   $('connectionTitle').textContent='Connecting to your shared space';
@@ -97,7 +98,7 @@ function renderCheckins(){const list=state.checkins.slice().sort((a,b)=>b.date.l
 const moodSuggestions={Lovely:'Keep the good feeling going: take a short walk or write down one thing you appreciate.',Okay:'Try a two-minute stretch or a glass of water, then see how you feel.',Tired:'A small reset may help: rest your eyes, stretch gently, or take a quiet break.',Overwhelmed:'Pause for three slow breaths and choose just one small next step.',Low:'Be gentle with yourself: try a comforting song, sunlight, or a message to someone you trust.'};document.querySelectorAll('[data-mood]').forEach(b=>b.addEventListener('click',()=>{selectedMood=b.dataset.mood;document.querySelectorAll('[data-mood]').forEach(x=>x.classList.toggle('selected',x.dataset.mood===selectedMood));const suggestion=moodSuggestions[selectedMood];if(suggestion)toast(suggestion)}));
 async function saveCheckin(detailed){const item={id:crypto.randomUUID(),date:today(),mood:selectedMood,energy:detailed?$('energy').value:'',sleep:detailed?$('sleepHours').value:'',symptoms:detailed?$('checkSymptoms').value.trim():'',stress:detailed?$('stress').value:'',notes:detailed?$('checkNotes').value.trim():$('overviewCheckNote').value.trim()};state.checkins=state.checkins.filter(x=>x.date!==today());state.checkins.push(item);await saveState();renderCheckins();applyMoodAmbience();toast('Your check-in has been saved. Be gentle with yourself.')} $('saveOverviewCheck').addEventListener('click',()=>saveCheckin(false));$('saveDetailedCheck').addEventListener('click',()=>saveCheckin(true));
 function renderSimpleList(key,container,mapper){$(container).innerHTML=state[key].slice().reverse().map(mapper).join('')||"<div class=\"empty-state\">Nothing here yet. Add your first one whenever you're ready.</div>"}
-$('saveJournal').addEventListener('click',async()=>{const title=$('journalTitle').value.trim(),body=$('journalBody').value.trim();const media=window.getJournalMediaPayload?window.getJournalMediaPayload():{};const mood=$('journalMood')?.value||'';const prompt=$('journalPrompt')?.value||'';if(!title&&!body&&!media.photos?.length&&!media.audio&&!mood){toast('Add a thought, mood, photo, or voice note first.');return}state.journal.push({id:crypto.randomUUID(),title:title||'A little reflection',body,date:today(),mood,prompt,photos:media.photos||[],audio:media.audio||'',location:media.location||''});$('journalTitle').value='';$('journalBody').value='';if($('journalMood'))$('journalMood').value='';if($('journalPrompt'))$('journalPrompt').value='';window.resetJournalMedia?.();await saveState();toast('Journal entry saved.')});
+$('saveJournal').addEventListener('click',async()=>{const button=$('saveJournal');if(button.disabled)return;const title=$('journalTitle').value.trim(),body=$('journalBody').value.trim(),media=window.getJournalMediaPayload?.()||{},mood=$('journalMood')?.value||'',prompt=$('journalPrompt')?.value||'';if(!title&&!body&&!media.photos?.length&&!media.media?.length&&!media.audio&&!mood)return toast('Add a thought, mood, photo, or voice note first.');const item={id:crypto.randomUUID(),createdAt:new Date().toISOString(),timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,title:title||'A little reflection',body,date:today(),mood,prompt,photos:media.photos||[],media:media.media||[],audio:media.audio||'',location:media.location||''};button.disabled=true;state.journal.push(item);try{if(await saveState()===false){state.journal=state.journal.filter(x=>x.id!==item.id);return;}$('journalTitle').value='';$('journalBody').value='';$('journalMood').value='';$('journalPrompt').value='';window.resetJournalMedia?.();toast('Journal entry saved.');}finally{button.disabled=false;}});
 $('saveQuickNote').addEventListener('click',async()=>{const note=$('quickNote').value.trim();if(!note){toast('Write a quick thought first.');return}state.quickNotes.push({id:crypto.randomUUID(),note,date:today()});$('quickNote').value='';await saveState();toast('Little note saved.')});
 $('addPlannerTask').addEventListener('click',async()=>{const text=$('plannerTask').value.trim();if(!text)return toast('Add a task first.');state.planner.push({id:crypto.randomUUID(),text,when:$('plannerWhen').value,done:false,date:today()});$('plannerTask').value='';await saveState();toast('Added to your planner.')});
 $('addGoal').addEventListener('click',async()=>{const text=$('goalText').value.trim();if(!text)return toast('Add a goal first.');state.goals.push({id:crypto.randomUUID(),text,step:$('goalStep').value.trim(),done:false});$('goalText').value='';$('goalStep').value='';await saveState();toast('A little dream saved.')});
@@ -112,15 +113,9 @@ function renderComfort(){$('comfortList').innerHTML=(state.comfortNotes||[]).sli
 $('saveMemory').addEventListener('click',async()=>{const title=$('memoryTitle').value.trim(),note=$('memoryNote').value.trim();if(!title&&!note)return toast('Add a title or a few words first.');state.memories.push({id:crypto.randomUUID(),title:title||'A little memory',date:$('memoryDate').value||today(),link:$('memoryLink').value.trim(),note});$('memoryTitle').value='';$('memoryDate').value='';$('memoryLink').value='';$('memoryNote').value='';await saveState();toast('A little memory tucked away. ♡')});
 function renderMuseum(){$('memoryList').innerHTML=(state.memories||[]).slice().reverse().map(x=>entryHTML(x.title,fmt(x.date)+(x.note?'\n'+x.note:'')+(x.link?'\n'+x.link:''),`<button class="mini-btn danger" data-delete-memory="${x.id}">Delete</button>`)).join('')||'<div class="empty-state">Your keepsakes will live here.</div>'}
 function applyMoodAmbience(){const latest=(state.checkins||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))[0];document.body.dataset.ambience=(latest?.mood||'gentle').toLowerCase()}
-function renderAll(){renderWater();renderPeriods();renderMeds();renderCheckins();renderHomeHealth();renderSimpleList('journal','journalList',x=>entryHTML(x.title,(x.date+' · '+(x.mood||'No mood selected')+(x.prompt?' · Prompt: '+x.prompt:'')+(x.location?' · '+x.location:'')+'\n'+x.body+(x.photos?.length?'\n📷 '+x.photos.length+' photo(s)':'')+(x.audio?'\n🎙 Voice note attached':'')),`<button class="mini-btn danger" data-delete-journal="${x.id}">Delete</button>`));renderSimpleList('planner','plannerList',x=>entryHTML((x.done?'✓ ':'')+x.text,x.when+' · '+fmt(x.date),`<button class="mini-btn" data-toggle-task="${x.id}">${x.done?'Undo':'Done'}</button><button class="mini-btn danger" data-delete-task="${x.id}">Delete</button>`));renderSimpleList('goals','goalList',x=>entryHTML((x.done?'✓ ':'')+x.text,x.step,`<button class="mini-btn" data-toggle-goal="${x.id}">${x.done?'Undo':'Done'}</button><button class="mini-btn danger" data-delete-goal="${x.id}">Delete</button>`));renderSimpleList('favourites','favouriteList',x=>entryHTML(x.title,x.type+(x.note?' · '+x.note:''),`<button class="mini-btn danger" data-delete-fav="${x.id}">Delete</button>`));renderSimpleList('letters','letterList',x=>{const locked=x.unlockDate&&x.unlockDate>today();return entryHTML(x.title,locked?'Opens on '+fmt(x.unlockDate):fmt(x.date)+'\n'+x.body,locked?'<span class="soft-pill">Sealed for later</span>':`<button class="mini-btn danger" data-delete-letter="${x.id}">Delete</button>`)});renderGarden();renderComfort();renderMuseum();}
+function renderAll(){renderWater();renderPeriods();renderMeds();renderCheckins();renderHomeHealth();renderSimpleList('journal','journalList',x=>entryHTML(x.title,(window.MoncyRecords.timestamp(x)+' · '+(x.mood||'No mood selected')+(x.prompt?' · Prompt: '+x.prompt:'')+(x.location?' · '+x.location:'')+'\n'+x.body+(x.photos?.length?'\n📷 '+x.photos.length+' photo(s)':'')+(x.audio?'\n🎙 Voice note attached':'')),`<button class="mini-btn danger" data-delete-journal="${x.id}">Delete</button>`));renderSimpleList('planner','plannerList',x=>entryHTML((x.done?'✓ ':'')+x.text,x.when+' · '+window.MoncyRecords.timestamp(x),`<button class="mini-btn" data-toggle-task="${x.id}">${x.done?'Undo':'Done'}</button><button class="mini-btn danger" data-delete-task="${x.id}">Delete</button>`));renderSimpleList('goals','goalList',x=>entryHTML((x.done?'✓ ':'')+x.text,x.step+' · '+window.MoncyRecords.timestamp(x),`<button class="mini-btn" data-toggle-goal="${x.id}">${x.done?'Undo':'Done'}</button><button class="mini-btn danger" data-delete-goal="${x.id}">Delete</button>`));renderSimpleList('favourites','favouriteList',x=>entryHTML(x.title,x.type+(x.note?' · '+x.note:'')+' · '+window.MoncyRecords.timestamp(x),`<button class="mini-btn danger" data-delete-fav="${x.id}">Delete</button>`));renderSimpleList('letters','letterList',x=>{const locked=x.unlockDate&&x.unlockDate>today();return entryHTML(x.title,locked?'Opens on '+fmt(x.unlockDate):window.MoncyRecords.timestamp(x)+'\n'+x.body,locked?'<span class="soft-pill">Sealed for later</span>':`<button class="mini-btn danger" data-delete-letter="${x.id}">Delete</button>`)});renderGarden();renderComfort();renderMuseum();}
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const del=(attr,key)=>{if(b.hasAttribute(attr)){state[key]=state[key].filter(x=>x.id!==b.getAttribute(attr));return true}return false};if(b.dataset.takeMed){const m=state.medications.find(x=>x.id===b.dataset.takeMed);if(m){m.logs=m.logs||[];m.logs.push({date:today(),at:new Date().toISOString()});await saveState();toast('Dose log recorded.');}return}const operations=[['data-delete-water','water.logs'],['data-delete-garden','garden'],['data-delete-comfort','comfortNotes'],['data-delete-memory','memories'],['data-delete-period','periods'],['data-delete-period-log','periodLogs'],['data-delete-med','medications'],['data-delete-check','checkins'],['data-delete-journal','journal'],['data-delete-task','planner'],['data-delete-goal','goals'],['data-delete-fav','favourites'],['data-delete-letter','letters']];for(const [attr,path] of operations){if(b.hasAttribute(attr)){const [parent,child]=path.split('.');if(child)state[parent][child]=state[parent][child].filter(x=>x.id!==b.getAttribute(attr));else state[parent]=state[parent].filter(x=>x.id!==b.getAttribute(attr));await saveState();toast('Removed.');return}}if(b.dataset.toggleTask){const x=state.planner.find(x=>x.id===b.dataset.toggleTask);if(x)x.done=!x.done;await saveState()}if(b.dataset.toggleGoal){const x=state.goals.find(x=>x.id===b.dataset.toggleGoal);if(x)x.done=!x.done;await saveState()}});
-$('notifyBtn').addEventListener('click',async()=>{if(!('Notification'in window)){toast('This browser does not support web notifications.');return}const result=await Notification.requestPermission();if(result==='granted'){toast('Browser notifications enabled while this page can run.');new Notification("Moncy's little reminder",{body:'Take a sip of water and be kind to yourself. ♡'})}else toast('Notifications are blocked in browser settings.')});
-// Browser reminders are checked while the app page is open. Closed-tab delivery needs a push backend.
-let reminded=new Set();function checkReminders(){if(!('Notification'in window)||Notification.permission!=='granted')return;const now=new Date(),clock=now.toTimeString().slice(0,5),day=today();const send=(key,title,body)=>{const stamp=key+'-'+day+'-'+clock;if(!reminded.has(stamp)&&!localStorage.getItem('moncy-reminder-'+key+'-'+day+'-'+clock)){reminded.add(stamp);try{new Notification(title,{body});localStorage.setItem('moncy-reminder-'+key+'-'+day+'-'+clock,'sent')}catch(e){console.warn('Reminder could not be shown',e)}}};
- if(state.preferences?.notifications?.medication===true){state.medications.forEach(m=>{if(m.clock===clock&&!(m.logs||[]).some(l=>l.date===day&&new Date(l.at).toTimeString().slice(0,5)===clock))send('med-'+m.id,'Medication Reminder',`${m.name} · ${m.dose}. Follow your prescribed instructions.`)})}
- if(state.preferences?.notifications?.period===true){try{const stats=periodStats();if(stats.next){const days=dateDiffDays(day,stats.nextText);if(days>=0&&days<=2){const key='period-'+stats.nextText;send(key,days===0?'Period Expected Today':'Period Starting Soon',days===0?'Your estimated period date is today. This is only a prediction.':`Your period may start in ${days} day${days===1?'':'s'}. Predictions can vary.`)}}}catch(e){console.warn('Period reminder skipped',e)}}
- const clockReminders=[['checkin','20:00','State of Mind Check-in','Pause for a moment and notice how you are feeling.'],['hydration','11:00','Hydration Reminder','A gentle nudge to have some water if you need it.'],['hydration','15:00','Hydration Reminder','Take a small pause for water and a stretch.'],['hydration','19:00','Hydration Reminder','Check in with your hydration for today.'],['journal','21:00','Journaling Reminder','Would a few quiet lines help you close the day?'],['sleep','22:00','Bedtime Wind-down','Begin easing into a calmer evening when you can.']];for(const [pref,time,title,body] of clockReminders){if(state.preferences?.notifications?.[pref]===true&&clock===time)send(pref+'-'+time,title,body)}
-}checkReminders();setInterval(checkReminders,30000);
+// Notification delivery is managed by notifications.js.
 start().catch(e=>showAuth('Setup issue: '+e.message));
 
 // Appearance preference is part of the shared cloud state, so it follows Moncy across browsers.
@@ -177,22 +172,6 @@ window.applyThemeCursor=()=>{
   const skin=document.body.dataset.skin==='space'?'space':'bloom';
   let chosen=state.preferences.themeCursors[skin]||(skin==='space'?'galaxy':'petal');if(skin==='space'&&!['galaxy','default'].includes(chosen))chosen='galaxy';if(skin==='bloom'&&!['petal','default'].includes(chosen))chosen='petal';state.preferences.themeCursors[skin]=chosen;applyCursorStyle(chosen);
 };
-// Notification preferences are opt-in and synced with the shared preferences record.
-(function setupNotificationPreferences(){
-  document.querySelectorAll('[data-notify-pref]').forEach(input=>{
-    const key=input.dataset.notifyPref;
-    input.checked=state.preferences?.notifications?.[key]===true;
-    input.addEventListener('change',async()=>{
-      state.preferences=state.preferences||{};state.preferences.notifications=state.preferences.notifications||{};
-      state.preferences.notifications[key]=input.checked;
-      if(input.checked && 'Notification' in window && Notification.permission==='default'){
-        const permission=await Notification.requestPermission();
-        if(permission!=='granted'){input.checked=false;state.preferences.notifications[key]=false;toast('Allow browser notifications to enable reminders.');}
-      }
-      await saveState();toast(input.checked?'Reminder enabled.':'Reminder turned off.');
-    });
-  });
-})();
 // Context-aware click effects: each control gets a matching space or floral burst.
 (function setupThemeEffects(){
   document.addEventListener('click',e=>{
@@ -224,3 +203,4 @@ window.applyThemeCursor=()=>{
   });
   window.applyThemeCursor?.();
 })();
+
