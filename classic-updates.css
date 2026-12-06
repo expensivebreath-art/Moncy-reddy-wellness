@@ -8,3 +8,15 @@
 @media(max-width:720px){html,body{max-width:100%;overflow-x:clip}.app,.main-area,.view,.panel{min-width:0;max-width:100%}.main-area{padding-left:clamp(12px,4vw,20px)!important;padding-right:clamp(12px,4vw,20px)!important;padding-bottom:calc(100px + env(safe-area-inset-bottom))!important}.panel,.entry-item{overflow-wrap:anywhere}.form-grid,.health-summary-grid{grid-template-columns:minmax(0,1fr)!important}.journal-tools .btn{min-height:44px}.btn,.mini-btn{white-space:normal}.entry-actions{display:flex;flex-wrap:wrap;gap:7px}.sidebar{max-width:100vw}.settings-panel,.journal-compose{padding:clamp(15px,4vw,22px)!important}input,textarea,select{max-width:100%;min-width:0;font-size:16px}dialog{max-width:calc(100vw - 20px)}.mind-times{display:none!important}}
 @media(prefers-reduced-motion:reduce){.btn,.mini-btn,.nav-item{transition:none!important}}
 
+@media(max-width:720px){
+ .topbar{height:auto!important;min-height:56px;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 0!important}
+ .topbar .eyebrow,.topbar .encryption-badge{display:none!important}
+ .topbar>div:first-child{min-width:0;max-width:105px!important;flex:0 1 auto}
+ .topbar .date-line{font-size:.68rem!important;line-height:1.3!important;white-space:normal}
+ .top-actions{min-width:0;display:flex!important;align-items:center;gap:5px!important;flex:0 0 auto}
+ .top-actions .theme-switch{max-width:74px}.top-actions :is(.icon-btn,.avatar){flex:0 0 auto}
+ .sidebar #nav{scrollbar-width:none;overscroll-behavior-x:contain}.sidebar #nav::-webkit-scrollbar{display:none}
+ .sidebar #nav .nav-item{min-width:64px!important;max-width:75px!important;padding:7px 3px!important;overflow:hidden;text-overflow:ellipsis;font-size:.64rem!important;line-height:1.15}
+ .sidebar #nav .nav-item span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+}
+
