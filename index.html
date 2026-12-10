@@ -209,6 +209,39 @@
     .universe-moon, .universe-quote, .universe-phases span { animation: none; }
   }
 </style>
+<style>
+  @media (prefers-reduced-motion: no-preference) {
+    #authView.universe-launch.universe-departing {
+      display: grid !important;
+      position: fixed;
+      inset: 0;
+      z-index: 1200;
+      pointer-events: none;
+      animation: universe-departure .48s cubic-bezier(.2,.68,.3,1) both;
+    }
+
+    #appView.universe-arriving::after {
+      content: '';
+      position: fixed;
+      z-index: 2;
+      pointer-events: none;
+      inset: 0;
+      background: radial-gradient(ellipse at 54% 23%, rgba(151, 52, 91, .42), rgba(81, 20, 45, .12) 37%, transparent 68%);
+      animation: universe-carry-light .83s cubic-bezier(.2,.68,.3,1) both;
+    }
+
+    @keyframes universe-departure {
+      from { opacity: 1; }
+      to { opacity: 0; }
+    }
+
+    @keyframes universe-carry-light {
+      0% { opacity: .86; transform: translateY(9vh); }
+      55% { opacity: .6; }
+      100% { opacity: 0; transform: translateY(-10vh); }
+    }
+  }
+</style>
 </head>
 <body>
 <div class="petal petal-a"></div><div class="petal petal-b"></div>
@@ -367,6 +400,26 @@
     <ol id="journalStreakHistory" class="streak-history" aria-labelledby="journalStreakHistoryTitle"></ol>
   </details>
 </dialog>
+<script>
+  window.addEventListener('moncy-cloud-ready', () => {
+    if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
+    const splash = document.getElementById('authView');
+    const home = document.getElementById('appView');
+    splash.inert = true;
+    splash.classList.add('universe-departing');
+    home.classList.add('universe-arriving');
+
+    const dismissSplash = () => {
+      splash.classList.remove('universe-departing');
+      splash.inert = false;
+    };
+    splash.addEventListener('animationend', event => {
+      if (event.animationName === 'universe-departure') dismissSplash();
+    });
+    window.setTimeout(dismissSplash, 550);
+    window.setTimeout(() => home.classList.remove('universe-arriving'), 900);
+  }, { once: true });
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="records-core.js"></script><script src="activity-log.js"></script><script src="app.js"></script><script src="reminder-plan.js"></script><script src="sanctuary-content.js"></script><script src="extras.js"></script><script src="sanctuary.js"></script><script src="theme-delight.js"></script><script src="enhancements.js?v=4"></script><script src="notifications.js?v=2"></script><script src="records-features.js"></script><script src="classic-updates.js?v=2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="premium.js"></script>
