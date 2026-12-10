@@ -39,6 +39,85 @@
   @keyframes journal-streak-open { from { opacity: 0; transform: translateY(.5rem); } }
   @media (prefers-reduced-motion: reduce) { #journalStreakDialog[open] { animation: none; } }
 </style>
+
+<style>
+  #moreNavDialog {
+    box-sizing: border-box;
+    width: min(36rem, calc(100% - 1rem));
+    max-height: 85dvh;
+    overflow: auto;
+    padding: 1rem;
+    border: 1px solid var(--line);
+    border-radius: 1.4rem;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  #moreNavDialog::backdrop { background: rgba(7, 10, 20, .62); }
+  #moreNavDialog[open] { animation: wellness-more-in .24s cubic-bezier(.2,.7,.2,1) both; }
+  @keyframes wellness-more-in { from { opacity: 0; transform: translateY(.65rem); } }
+  #moreNavDialog header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .75rem; }
+  #moreNavDialog nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  #moreNavDialog nav > .nav-item {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: .28rem;
+    min-height: 4rem;
+    min-width: 0;
+    text-align: center;
+    padding: .5rem .3rem !important;
+  }
+  #moreNavDialog nav > .nav-item span { white-space: normal; }
+  #moreNavDialog nav > .nav-item,
+  #nav > .nav-item {
+    --glass-tint: color-mix(in srgb, var(--rose) 9%, var(--paper));
+    --glass-edge: color-mix(in srgb, var(--rose) 20%, var(--line));
+    --glass-highlight: color-mix(in srgb, var(--rose) 55%, transparent);
+  }
+  #moreNavDialog nav > .nav-item {
+    background: linear-gradient(155deg, var(--glass-tint), var(--paper)) !important;
+    border: 1px solid var(--glass-edge) !important;
+    border-radius: .8rem !important;
+    color: var(--ink) !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.08) !important;
+    transform: none !important;
+    transition: transform .17s cubic-bezier(.2,.7,.2,1), border-color .2s ease, box-shadow .2s ease !important;
+  }
+  #moreNavDialog nav > .nav-item svg,
+  #moreNavDialog nav > .nav-item .nav-icon { filter: drop-shadow(0 0 .35rem var(--glass-highlight)); }
+  #moreNavDialog nav > .nav-item:is(.active,:focus-visible,:active) { border-color: var(--rose) !important; }
+  #moreNavDialog nav > .nav-item:active { transform: scale(.96) !important; box-shadow: inset 0 0 .8rem var(--glass-highlight) !important; }
+
+  @media (max-width: 720px) {
+    .sidebar #nav { display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(2px, 1vw, 6px) !important; width: 100%; overflow: visible; }
+    .sidebar #nav > .nav-item {
+      width: 100%;
+      min-width: 0;
+      min-height: 44px;
+      padding: 4px 1px !important;
+      gap: 3px;
+      border: 1px solid var(--glass-edge) !important;
+      border-radius: .65rem !important;
+      background: linear-gradient(155deg, var(--glass-tint), var(--paper)) !important;
+      color: var(--ink) !important;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.08) !important;
+      transform: none !important;
+      transition: transform .17s cubic-bezier(.2,.7,.2,1), border-color .2s ease, box-shadow .2s ease !important;
+    }
+    .sidebar #nav > .nav-item span { font-size: clamp(.54rem, 2.4vw, .72rem); line-height: 1.15; }
+    .sidebar #nav > .nav-item:is(.active,[aria-expanded="true"],:focus-visible,:active) {
+      border-color: var(--rose) !important;
+      box-shadow: inset 0 0 .65rem color-mix(in srgb, var(--rose) 22%, transparent) !important;
+    }
+    .sidebar #nav > .nav-item:is(.active,[aria-expanded="true"]) svg { filter: drop-shadow(0 0 .3rem var(--glass-highlight)); }
+    .sidebar #nav > .nav-item:active { transform: scale(.94) !important; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #moreNavDialog[open] { animation: none; }
+    #moreNavDialog nav > .nav-item, .sidebar #nav > .nav-item { transition: none !important; transform: none !important; }
+    #moreNavDialog nav > .nav-item:active, .sidebar #nav > .nav-item:active { transform: none !important; }
+  }
+</style>
 </head>
 <body>
 <div class="petal petal-a"></div><div class="petal petal-b"></div>
