@@ -111,7 +111,7 @@ Deno.serve(async request => {
   const cron = request.headers.get("x-moncy-cron");
   if (!cron && request.headers.get("origin") !== origin) return reply({error:"Forbidden."},403);
   try {
-    const {data: config, error} = await api.from("moncy_push_config").select("*").eq("id",1).single();
+    const {data: config, error} = await api.from("moncy_push_config").select("vapid_public,vapid_private,cron_secret").eq("id",1).single();
     if (error || !config) return reply({error:"Push configuration unavailable."},503);
     if (cron) return cron === config.cron_secret ? await dispatch(config) : reply({error:"Forbidden."},403);
     const bytes = new Uint8Array(8193);
@@ -138,15 +138,11 @@ Deno.serve(async request => {
         const {error} = await api.from("moncy_push_device").update({...settings,subscription,enabled:true}).eq("token_hash",token_hash);
         return error ? reply({error:"Could not update device."},503) : reply({enabled:true});
       }
-      if (!/^[a-f0-9]{32}$/.test(body.code || "") ||
-          await digest(body.code) !== config.pairing_hash) return reply({error:"Pairing code invalid."},403);
       const {error} = await api.from("moncy_push_device").insert({token_hash,subscription,...settings});
       if (!error) return reply({enabled:true});
-      if (error.code !== "23505") return reply({error:"Could not pair this device."},503);
-      // A valid pairing code can restore the same browser subscription after local data was cleared.
-      const restored = await api.from("moncy_push_device").update({token_hash,subscription,...settings,enabled:true})
-        .eq("subscription->>endpoint",subscription.endpoint).select("id").maybeSingle();
-      return restored.data && !restored.error ? reply({enabled:true}) : reply({error:"Could not pair this device."},409);
+      if (error.code === "23505") return reply({error:"This browser’s subscription is already registered.",code:"subscription_in_use"},409);
+      if (error.code === "P0001") return reply({error:"Device registration is temporarily busy. Try again later."},429);
+      return reply({error:"Could not enable background reminders."},503);
     }
     const {data:device,error:lookupError} = await api.from("moncy_push_device").select("subscription,enabled")
       .eq("token_hash",token_hash).maybeSingle();
@@ -163,6 +159,12 @@ Deno.serve(async request => {
       return error ? reply({error:"Could not update reminder times."},503) : reply({enabled:true});
     }
     if (body.action === "test" && device.enabled) {
+      const now = new Date();
+      const claimed = await api.from("moncy_push_device").update({last_test_at:now.toISOString()})
+        .eq("token_hash",token_hash).eq("enabled",true)
+        .lt("last_test_at",new Date(now.getTime()-30000).toISOString()).select("id").maybeSingle();
+      if (claimed.error) return reply({error:"Could not start background test."},503);
+      if (!claimed.data) return reply({error:"Wait 30 seconds before sending another test."},429);
       const status = await push(config, device.subscription, "settings", "push-test", true);
       return status >= 200 && status < 300 ? reply({sent:true}) : reply({error:"The device did not accept the push."},502);
     }

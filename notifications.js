@@ -23,7 +23,11 @@
   const response=await fetch(pushUrl,{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({action,token:pushSettings.token,...extra}),signal:AbortSignal.timeout(12000)});
   const result=await response.json();
-  if(!response.ok)throw new Error(result.error||'Background notification service is unavailable.');
+  if(!response.ok){
+   const error=new Error(result.error||'Background notification service is unavailable.');
+   error.code=result.code;
+   throw error;
+  }
   return result;
  }
 
@@ -37,51 +41,55 @@
    .finally(()=>{pendingPushSync=null;});
  }
 
+ async function setBackgroundEnabled(enable){
+  if(pushBusy)return;
+  pushBusy=true;
+  sync();
+  try{
+   if(pendingPushSync)await pendingPushSync;
+   if(!enable){
+    await pushRequest('disable');
+    pushSettings.enabled=false;
+    localStorage.setItem(pushStorage,JSON.stringify(pushSettings));
+    lastSchedule='';lastError='Background reminders are off on this device.';
+    return;
+   }
+   if(!await request())return;
+   const registration=await worker();
+   if(!registration?.pushManager)throw new Error('This browser does not support background push. Try Chrome on Android.');
+   if(!pushSettings?.token){
+    const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');
+    pushSettings={token,enabled:false};
+    localStorage.setItem(pushStorage,JSON.stringify(pushSettings));
+   }
+   const publicKey=Uint8Array.from(atob(vapidKey.replace(/-/g,'+').replace(/_/g,'/')+'='),character=>character.charCodeAt(0));
+   const subscribe=()=>registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:publicKey});
+   const subscription=await registration.pushManager.getSubscription()||await subscribe();
+   const schedule=backgroundSchedule();
+   try{
+    await pushRequest('enable',{subscription:subscription.toJSON(),...schedule});
+   }catch(error){
+    if(error.code!=='subscription_in_use')throw error;
+    await subscription.unsubscribe();
+    const renewed=await subscribe();
+    await pushRequest('enable',{subscription:renewed.toJSON(),...schedule});
+   }
+   pushSettings.enabled=true;
+   localStorage.setItem(pushStorage,JSON.stringify(pushSettings));
+   lastSchedule=JSON.stringify(schedule);
+   lastError=schedule.slots.length
+    ?'Background reminders enabled. Send a test notification to check this device.'
+    :'Background reminders enabled. Choose which reminders to receive.';
+   void check();
+  }catch(error){lastError=error.message;}
+  finally{pushBusy=false;sync();}
+ }
+
  function setupBackgroundControls(dialog){
   const wrapper=document.createElement('div');
-  wrapper.innerHTML='<p><strong>Background reminders on this device</strong></p><p class="muted">Private banners can arrive when this site is closed. Choose reminder categories above. Period estimates stay in the open-site reminders.</p><input id="moncyPushCode" type="password" placeholder="Pairing code" aria-label="Background notification pairing code" autocomplete="off"><button type="button" class="btn soft small" id="moncyPushToggle"></button>';
+  wrapper.innerHTML='<p class="muted">Background reminders can arrive when this site is closed. Period estimates are available while the site is open.</p><button type="button" class="btn soft small" id="moncyPushOff" hidden>Turn off background reminders on this device</button>';
   dialog.append(wrapper);
-  const code=wrapper.querySelector('input'),button=wrapper.querySelector('button');
-  const paint=()=>{
-   code.hidden=Boolean(pushSettings?.paired);
-   button.textContent=pushSettings?.enabled?'Turn off background reminders':'Enable background reminders';
-  };
-  paint();
-  button.addEventListener('click',async()=>{
-   if(pushBusy)return;
-   pushBusy=true;button.disabled=true;
-   try{
-    if(pendingPushSync)await pendingPushSync;
-    if(pushSettings?.enabled){
-     await pushRequest('disable');
-     pushSettings.enabled=false;
-     localStorage.setItem(pushStorage,JSON.stringify(pushSettings));
-     lastSchedule='';lastError='Background reminders are off on this device.';
-     return;
-    }
-    const pairingCode=code.value.trim().toLowerCase();
-    if(!pushSettings?.paired&&!/^[a-f0-9]{32}$/.test(pairingCode))throw new Error('Enter the device pairing code.');
-    if(!await request())return;
-    const registration=await worker();
-    if(!registration?.pushManager)throw new Error('This browser does not support background push. Try Chrome on Android.');
-    const publicKey=Uint8Array.from(atob(vapidKey.replace(/-/g,'+').replace(/_/g,'/')+'='),character=>character.charCodeAt(0));
-    const subscription=await registration.pushManager.getSubscription()||
-     await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:publicKey});
-    if(!pushSettings?.token){
-     const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');
-     pushSettings={token,enabled:false,paired:false};
-     localStorage.setItem(pushStorage,JSON.stringify(pushSettings));
-    }
-    const schedule=backgroundSchedule();
-    await pushRequest('enable',{subscription:subscription.toJSON(),code:pairingCode,...schedule});
-    pushSettings.enabled=pushSettings.paired=true;
-    localStorage.setItem(pushStorage,JSON.stringify(pushSettings));
-    lastSchedule=JSON.stringify(schedule);
-    code.value='';
-    lastError='Background reminders enabled. Send a test notification to check this device.';
-   }catch(error){lastError=error.message;}
-   finally{pushBusy=false;button.disabled=false;paint();sync();}
-  });
+  wrapper.querySelector('button').addEventListener('click',()=>void setBackgroundEnabled(false));
  }
  const appleMobile=()=>/iPhone|iPad|iPod/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const installNeeded=()=>appleMobile()&&!navigator.standalone&&!window.matchMedia('(display-mode: standalone)').matches;
@@ -96,7 +104,7 @@
   });
   const current=permission();
   const message=lastError||(current==='granted'
-   ?(pushSettings?.enabled?'Background reminders are enabled on this device.':'Notifications are allowed. Enable background reminders to receive them when this site is closed.')
+   ?(pushSettings?.enabled?'Background reminders are enabled on this device.':'Browser permission is granted. Tap Allow notifications to turn on background reminders.')
    :current==='denied'?'Notifications are blocked. Allow them in your browser or device settings, then try again.'
    :current==='unsupported'||installNeeded()?unavailable():'Allow notifications, then choose the reminders you want.');
   for(const id of ['notificationStatus','notificationDialogStatus']){
@@ -104,7 +112,12 @@
    if(status)status.textContent=message;
   }
   const allow=document.getElementById('allowNotifications');
-  if(allow)allow.hidden=current==='granted';
+  if(allow){
+   allow.hidden=Boolean(pushSettings?.enabled)&&current==='granted';
+   allow.disabled=pushBusy;
+  }
+  const off=document.getElementById('moncyPushOff');
+  if(off){off.hidden=!pushSettings?.enabled;off.disabled=pushBusy;}
  }
  async function worker(){
   if(!('serviceWorker'in navigator))return null;
@@ -204,7 +217,7 @@
   });
   setupBackgroundControls(dialog);
   document.body.append(dialog);
-  dialog.querySelector('#allowNotifications').addEventListener('click',async()=>{if(await request())check();});
+  dialog.querySelector('#allowNotifications').addEventListener('click',()=>void setBackgroundEnabled(true));
   dialog.querySelector('#dialogTestNotification').addEventListener('click',testNotification);
   dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
   bell.addEventListener('click',()=>{sync();dialog.showModal();});
