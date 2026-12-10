@@ -160,13 +160,23 @@ Deno.serve(async request => {
     }
     if (body.action === "test" && device.enabled) {
       const now = new Date();
-      const claimed = await api.from("moncy_push_device").update({last_test_at:now.toISOString()})
-        .eq("token_hash",token_hash).eq("enabled",true)
-        .lt("last_test_at",new Date(now.getTime()-30000).toISOString()).select("id").maybeSingle();
+      const claimed = await api.from("moncy_push_config").update({last_broadcast_test_at:now.toISOString()})
+        .eq("id",1).lt("last_broadcast_test_at",new Date(now.getTime()-60000).toISOString())
+        .select("id").maybeSingle();
       if (claimed.error) return reply({error:"Could not start background test."},503);
-      if (!claimed.data) return reply({error:"Wait 30 seconds before sending another test."},429);
-      const status = await push(config, device.subscription, "settings", "push-test", true);
-      return status >= 200 && status < 300 ? reply({sent:true}) : reply({error:"The device did not accept the push."},502);
+      if (!claimed.data) return reply({error:"Wait one minute before sending another test to all devices."},429);
+      const {data:targets,error:targetError} = await api.from("moncy_push_device")
+        .select("token_hash,subscription").eq("enabled",true);
+      if (targetError) return reply({error:"Could not look up enabled devices."},503);
+      const outcomes = await Promise.allSettled(targets.map(async target => {
+        const status = await push(config,target.subscription,"settings","push-test",true);
+        if (status === 404 || status === 410) {
+          await api.from("moncy_push_device").update({enabled:false}).eq("token_hash",target.token_hash);
+        }
+        return status >= 200 && status < 300;
+      }));
+      const accepted = outcomes.filter(outcome => outcome.status === "fulfilled" && outcome.value).length;
+      return reply({sent:accepted>0,accepted,total:targets.length});
     }
     return reply({error:"Background reminders are disabled."},409);
   } catch {

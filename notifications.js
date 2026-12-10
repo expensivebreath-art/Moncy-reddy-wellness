@@ -111,6 +111,10 @@
    const status=document.getElementById(id);
    if(status)status.textContent=message;
   }
+  for(const id of ['testNotification','dialogTestNotification']){
+   const test=document.getElementById(id);
+   if(test)test.textContent=pushSettings?.enabled?'Send test to all enabled devices':'Send test notification';
+  }
   const allow=document.getElementById('allowNotifications');
   if(allow){
    allow.hidden=Boolean(pushSettings?.enabled)&&current==='granted';
@@ -190,9 +194,13 @@
   button.disabled=true;
   try{
    if (pushSettings?.enabled) {
-    await pushRequest('test');
-    lastError='Background test sent. Check your notification tray.';
-    toast('Background test sent.');
+    const {accepted,total}=await pushRequest('test');
+    if(Number.isInteger(accepted)&&Number.isInteger(total)){
+     lastError=accepted
+      ? 'Test accepted for '+accepted+' of '+total+' enabled devices. Check each device’s notification tray.'
+      : 'The test did not reach a push service for any enabled device.';
+     if(accepted)toast('Background test sent.');
+    }else lastError='Background test sent. Check your notification tray.';
     return;
    }
    if(await request()&&await show({key:'test:'+Date.now(),title:'Moncy Wellness test notification',body:'Notifications are working on this device.',view:'settings'})){
