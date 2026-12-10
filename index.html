@@ -9,7 +9,20 @@
 <link rel="stylesheet" href="sanctuary.css">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Quicksand:wght@400;500;600;700&family=Exo+2:wght@400;500;600;700&family=Orbitron:wght@500;700&family=Cinzel:wght@500;600&family=Great+Vibes&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="premium.css">
-<link rel="manifest" href="notifications.webmanifest"></head>
+<link rel="manifest" href="notifications.webmanifest"><style>
+  #journalStreakBar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; margin-top: .75rem; text-align: start; }
+  #journalStreakBar .streak-value { margin-inline-start: auto; }
+  #journalStreakDialog { box-sizing: border-box; width: min(32rem, calc(100% - 2rem)); max-height: 85dvh; overflow: auto; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 1.25rem; padding: clamp(1rem, 5vw, 1.5rem); }
+  #journalStreakDialog::backdrop { background: rgb(20 15 24 / .55); }
+  #journalStreakDialog header { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+  #journalStreakDialog .streak-history { list-style: none; padding: 0; margin: 0; }
+  #journalStreakDialog .streak-history li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .35rem .75rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+  #journalStreakDialog .streak-history strong { white-space: nowrap; }
+  #journalStreakDialog[open] { animation: journal-streak-open .18s ease-out; }
+  @keyframes journal-streak-open { from { opacity: 0; transform: translateY(.5rem); } }
+  @media (prefers-reduced-motion: reduce) { #journalStreakDialog[open] { animation: none; } }
+</style>
+</head>
 <body>
 <div class="petal petal-a"></div><div class="petal petal-b"></div>
 <section id="authView" class="auth-wrap">
@@ -22,7 +35,10 @@
     <div class="sidebar-bottom"><div class="mini-quote">“Be gentle with the life you're growing.”</div></div>
   </aside>
   <section class="main-area"><header class="topbar"><div><div class="time-greeting" id="timeGreeting"></div><div class="date-line" id="todayLabel"></div></div><div class="top-actions"><span class="encryption-badge" title="Lock icon">🔒 end to end</span><div class="theme-switch" role="group" aria-label="Appearance"><button type="button" class="theme-choice active" id="lightThemeBtn" aria-pressed="true" title="Light theme">☼ <span>Light</span></button><button type="button" class="theme-choice" id="darkThemeBtn" aria-pressed="false" title="Dark theme">☾ <span>Dark</span></button></div><button type="button" id="notifyBtn" class="icon-btn" title="Notifications" aria-label="Notifications" aria-haspopup="dialog" aria-controls="notificationDialog"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10a6 6 0 1 0-12 0c0 5-2 6-3 8h18c-1-2-3-3-3-8ZM10 21a2 2 0 0 0 4 0M4 4 2 7m18-3 2 3"/></svg></button><button type="button" class="avatar" id="avatarBtn" aria-label="Change profile photo" title="Change profile photo">M</button></div></header>
-    <section id="home" class="view active-view"><div class="welcome"><div><button type="button" class="home-avatar" id="homeAvatar" aria-label="Change profile photo">M</button><p class="eyebrow">A SMALL PAUSE, JUST FOR YOU</p><h1>Hello, Moncy <span>♡</span></h1><p class="lead">You don't have to do everything today. Just take one kind step.</p><div class="welcome-actions"><button class="btn primary" data-goto="health">Check in with yourself <span>↗</span></button><button class="btn soft" type="button" id="homeStateMindShortcut">State of mind</button><button class="btn soft" data-goto="journal">Write a little</button><button class="btn soft" type="button" id="homeWaterGoalShortcut" data-goto="health">Water goal</button></div></div><div class="sun-art scene-art" id="themeScene" aria-label="Animated theme scene">
+    <section id="home" class="view active-view"><div class="welcome"><div><button type="button" class="home-avatar" id="homeAvatar" aria-label="Change profile photo">M</button><p class="eyebrow">A SMALL PAUSE, JUST FOR YOU</p><h1>Hello, Moncy <span>♡</span></h1><p class="lead">You don't have to do everything today. Just take one kind step.</p><div class="welcome-actions"><button class="btn primary" data-goto="health">Check in with yourself <span>↗</span></button><button class="btn soft" type="button" id="homeStateMindShortcut">State of mind</button><button class="btn soft" data-goto="journal">Write a little</button><button class="btn soft" type="button" id="homeWaterGoalShortcut" data-goto="health">Water goal</button></div>
+<button id="journalStreakBar" type="button" class="btn soft" aria-haspopup="dialog" aria-controls="journalStreakDialog">
+  <span>Journal streak</span><strong id="journalStreakValue" class="streak-value">0 days</strong><span aria-hidden="true">›</span>
+</button></div><div class="sun-art scene-art" id="themeScene" aria-label="Animated theme scene">
         <div class="theme-delight-card" id="themeDelightCard" aria-live="polite"><span class="delight-kicker" id="delightKicker">A LITTLE SOMETHING</span><p id="delightMessage">A tiny surprise is waiting for you ♡</p></div>
         
         <div class="bloom-cat-scene" aria-hidden="true"><div class="cat-ear cat-ear-left"></div><div class="cat-ear cat-ear-right"></div><div class="cat-head"><span class="cat-eye eye-left"></span><span class="cat-eye eye-right"></span><span class="cat-nose"></span><span class="cat-whiskers whiskers-left">≋</span><span class="cat-whiskers whiskers-right">≋</span></div><div class="cat-body"></div><div class="cat-tail"></div><div class="cat-paw"></div><span class="scene-flower flower-a">✿</span><span class="scene-flower flower-b">❀</span><span class="scene-flower flower-c">✿</span><span class="scene-flower flower-d">❀</span><span class="scene-caption bloom-caption">a little joy, every day</span></div>
@@ -133,7 +149,107 @@
   <button id="giftMusicBtn" class="gift-music" aria-pressed="false" aria-label="Play or pause music">♪ Music</button><button id="skipGiftBtn" class="gift-skip">Skip to your little space</button>
 </section>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<dialog id="journalStreakDialog" aria-labelledby="journalStreakTitle">
+  <header>
+    <h2 id="journalStreakTitle">Journal streak</h2>
+    <form method="dialog"><button class="btn soft" autofocus>Close</button></form>
+  </header>
+  <p class="muted" id="journalStreakEncouragement"></p>
+  <p id="journalStreakSummary"></p>
+  <h3 id="journalStreakHistoryTitle">Streak history</h3>
+  <ol id="journalStreakHistory" class="streak-history" aria-labelledby="journalStreakHistoryTitle"></ol>
+</dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="records-core.js"></script><script src="activity-log.js"></script><script src="app.js"></script><script src="reminder-plan.js"></script><script src="sanctuary-content.js"></script><script src="extras.js"></script><script src="sanctuary.js"></script><script src="theme-delight.js"></script><script src="enhancements.js?v=4"></script><script src="notifications.js?v=2"></script><script src="records-features.js"></script><script src="classic-updates.js?v=2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="premium.js"></script>
-<link rel="stylesheet" href="classic-updates.css?v=5"></body></html>
+<link rel="stylesheet" href="classic-updates.css?v=5"><script>
+(() => {
+  const bar = document.getElementById('journalStreakBar');
+  const dialog = document.getElementById('journalStreakDialog');
+  const value = document.getElementById('journalStreakValue');
+  const summary = document.getElementById('journalStreakSummary');
+  const history = document.getElementById('journalStreakHistory');
+  const encouragement = document.getElementById('journalStreakEncouragement');
+  const messages = [
+    'One honest sentence is enough for today.',
+    'Write one small thing you want to remember about today.',
+    'Take a quiet minute here and see what comes to mind.',
+    'Even an ordinary day has a detail worth keeping.',
+    'A few words now can help you remember how today felt.',
+    'Start with whatever is on your mind right now.'
+  ];
+  const millisecondsPerDay = 86400000;
+  const dateFormat = new Intl.DateTimeFormat(undefined, {
+    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'
+  });
+  let previousMessage;
+
+  function calendarDay(date) {
+    return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / millisecondsPerDay;
+  }
+
+  function entryDay(entry) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(entry.date || '')) {
+      const timestamp = Date.parse(entry.date + 'T00:00:00Z');
+      if (Number.isFinite(timestamp)) return timestamp / millisecondsPerDay;
+    }
+    return calendarDay(new Date(entry.createdAt || entry.at || NaN));
+  }
+
+  function label(days) {
+    return days + (days === 1 ? ' day' : ' days');
+  }
+
+  function render() {
+    const today = calendarDay(new Date());
+    const days = [...new Set((state.journal || []).filter(Boolean).map(entryDay))]
+      .filter(day => Number.isFinite(day) && day <= today)
+      .sort((left, right) => left - right);
+    const streaks = [];
+    for (const day of days) {
+      const last = streaks.at(-1);
+      if (last && day === last.end + 1) last.end = day;
+      else streaks.push({ start: day, end: day });
+    }
+
+    const latest = streaks.at(-1);
+    const current = latest && latest.end >= today - 1 ? latest.end - latest.start + 1 : 0;
+    value.textContent = label(current);
+    if (!dialog.open) return;
+
+    const best = streaks.reduce((longest, streak) => Math.max(longest, streak.end - streak.start + 1), 0);
+    summary.textContent = streaks.length
+      ? 'Current: ' + label(current) + ' · Best: ' + label(best)
+      : 'Your first saved journal entry starts your streak.';
+    const rows = streaks.map(({start, end}) => {
+      const row = document.createElement('li');
+      const dates = document.createElement('span');
+      const count = document.createElement('strong');
+      dates.textContent = start === end
+        ? dateFormat.format(start * millisecondsPerDay)
+        : dateFormat.formatRange(new Date(start * millisecondsPerDay), new Date(end * millisecondsPerDay));
+      count.textContent = label(end - start + 1);
+      row.append(dates, count);
+      return row;
+    });
+    history.replaceChildren(...rows);
+    document.getElementById('journalStreakHistoryTitle').hidden = !rows.length;
+  }
+
+  bar.addEventListener('click', () => {
+    const choices = messages.filter(message => message !== previousMessage);
+    previousMessage = choices[Math.floor(Math.random() * choices.length)];
+    encouragement.textContent = previousMessage;
+    dialog.showModal();
+    dialog.scrollTop = 0;
+    render();
+  });
+
+  new MutationObserver(render).observe(document.getElementById('journalList'), { childList: true });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) render();
+  });
+  setInterval(render, 60000);
+})();
+</script>
+</body></html>
