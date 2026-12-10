@@ -278,6 +278,21 @@
   #moncyAdmin .admin-preview-home ul { margin:.4rem 0; }
   @media(prefers-reduced-motion:reduce){#moncyAdmin .admin-preview-moon{animation:none;}}
 </style>
+<script>
+  (() => {
+    let counted=false;
+    function countOpen() {
+      if (counted || document.visibilityState!=='visible') return;
+      counted=true;
+      document.removeEventListener('visibilitychange',countOpen);
+      fetch('https://wyexkukpmkxoyzudawqz.supabase.co/functions/v1/moncy-reminders/open',{
+        method:'POST',keepalive:true
+      }).catch(()=>{});
+    }
+    document.addEventListener('visibilitychange',countOpen);
+    countOpen();
+  })();
+</script>
 </head>
 <body>
 <div class="petal petal-a"></div><div class="petal petal-b"></div>
@@ -633,6 +648,9 @@
       <div class="admin-actions"><button type="button" class="btn soft" id="adminSaveDraft">Save draft</button><button type="submit" class="btn primary" id="adminPublish">Publish changes</button></div>
     </form>
     <details><summary>Published revisions</summary><ol id="adminHistory"></ol></details>
+    <details open><summary>Website opens · Last 7 days</summary>
+      <p id="adminOpenTotal" class="muted"></p><ol id="adminOpenDays" aria-label="Daily website opens"></ol>
+    </details>
     <details><summary>Recent admin activity</summary><ul id="adminActivity"></ul></details>
     <details><summary>Admin account</summary>
       <form id="adminAccount" class="admin-fields">
@@ -643,5 +661,5 @@
     </details>
   </div>
 </dialog>
-<script src="moncy-admin.js?v=1"></script>
+<script src="moncy-admin.js?v=2"></script>
 </body></html>

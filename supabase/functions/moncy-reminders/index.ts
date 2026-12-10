@@ -122,6 +122,11 @@ Deno.serve(async request => {
   if (request.method !== "POST") return reply({error:"Method not allowed."},405);
   const cron = request.headers.get("x-moncy-cron");
   if (!cron && request.headers.get("origin") !== origin) return reply({error:"Forbidden."},403);
+  if (new URL(request.url).pathname.endsWith("/open")) {
+    if (request.headers.get("origin") !== origin) return reply({error:"Forbidden."},403);
+    const {error}=await api.rpc("moncy_record_open");
+    return error?reply({error:"Activity counter unavailable."},503):new Response(null,{status:204,headers:cors});
+  }
   try {
     const {data: config, error} = await api.from("moncy_push_config").select("vapid_public,vapid_private,cron_secret").eq("id",1).single();
     if (error || !config) return reply({error:"Push configuration unavailable."},503);

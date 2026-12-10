@@ -193,6 +193,20 @@
     el("adminIdentity").textContent="Signed in as "+snapshot.username+" · Live revision "+snapshot.revision;
     if(fill)writeForm(snapshot.draft);
     devices(snapshot.devices);
+    const openDays=snapshot.websiteOpens;
+    if(Array.isArray(openDays)){
+      const total=openDays.reduce((sum,item)=>sum+Number(item.opens),0);
+      const dateLabel=new Intl.DateTimeFormat(undefined,{weekday:"short",day:"numeric",month:"short",timeZone:"Asia/Kolkata"});
+      el("adminOpenTotal").textContent=total+" recorded "+(total===1?"open":"opens")+" · India time · Reloads count";
+      el("adminOpenDays").replaceChildren(...openDays.map(item=>{
+        const itemRow=row("li",null,"admin-list-row");
+        itemRow.append(row("span",dateLabel.format(new Date(item.day+"T12:00:00Z"))),row("strong",String(item.opens)));
+        return itemRow;
+      }));
+    }else{
+      el("adminOpenTotal").textContent="Website opening counts are temporarily unavailable.";
+      el("adminOpenDays").replaceChildren();
+    }
     el("adminHistory").replaceChildren(...snapshot.revisions.map(revision=>{
       const item=row("li",null,"admin-list-row");
       item.append(row("span","Revision "+revision.revision+" · "+new Date(revision.created_at).toLocaleString()));

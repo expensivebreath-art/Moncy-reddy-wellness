@@ -114,14 +114,15 @@ export async function adminAction(body:any,api:any,reply:(body:unknown,status?:n
   }
 
   if(action==="admin-load"){
-    const [settings,devices,revisions,activity]=await Promise.all([
+    const [settings,devices,revisions,activity,websiteOpens]=await Promise.all([
       api.from("moncy_site_settings").select("draft,published,revision").eq("id",1).single(),
       api.from("moncy_push_device").select("id,display_name,enabled,timezone,slots,last_test_at").order("id"),
       api.from("moncy_site_revision").select("revision,created_at").order("revision",{ascending:false}).limit(12),
-      api.from("moncy_admin_activity").select("action,created_at").order("id",{ascending:false}).limit(16)
+      api.from("moncy_admin_activity").select("action,created_at").order("id",{ascending:false}).limit(16),
+      api.rpc("moncy_open_week")
     ]);
     if([settings,devices,revisions,activity].some(result=>result.error))return reply({error:"Admin data unavailable."},503);
-    return reply({...settings.data,username:accountResult.data.username,devices:devices.data,revisions:revisions.data,activity:activity.data});
+    return reply({...settings.data,username:accountResult.data.username,devices:devices.data,revisions:revisions.data,activity:activity.data,websiteOpens:websiteOpens.error?null:websiteOpens.data});
   }
 
   if(["admin-draft","admin-publish","admin-restore"].includes(action)){
