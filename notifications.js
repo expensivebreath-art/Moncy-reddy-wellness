@@ -16,6 +16,7 @@
   add('journal',['21:00']);add('hydration',['11:00','15:00','19:00']);
   add('checkin',['08:00','14:00','21:00']);add('sleep',['22:00']);
   add('medication',(state.medications||[]).map(med=>med.clock));
+  slots.push(...window.MoncyPlannerSlots(state).slice(0,Math.max(0,128-slots.length)));
   return {slots,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Kolkata'};
  }
 
@@ -246,11 +247,11 @@
   document.getElementById('testNotification')?.addEventListener('click',testNotification);
   const render=window.renderAll;window.renderAll=function(){render.apply(this,arguments);sync();syncBackgroundSchedule();};
   document.addEventListener('visibilitychange',()=>{sync();if(!document.hidden)check();});window.addEventListener('focus',()=>{sync();check();});
-  navigator.serviceWorker?.addEventListener('message',event=>{if(event.data?.type==='moncy-reminder-open'&&['home','journal','health','settings'].includes(event.data.view))openView(event.data.view);});
+  navigator.serviceWorker?.addEventListener('message',event=>{if(event.data?.type==='moncy-reminder-open'&&['home','journal','health','settings','planner'].includes(event.data.view))openView(event.data.view);});
   setInterval(()=>{syncBackgroundSchedule();check();},30000);sync();
   if(document.getElementById('appView')&&!document.getElementById('appView').classList.contains('hidden'))window.MoncyNotifications.loaded();
  }
- window.MoncyNotifications={check,sync,sendOnce,show,loaded(){ready=true;sync();syncBackgroundSchedule();const view=new URL(location.href).searchParams.get('reminder');if(['home','journal','health','settings'].includes(view))openView(view);check();}};
+ window.MoncyNotifications={check,sync,sendOnce,show,loaded(){ready=true;sync();syncBackgroundSchedule();const view=new URL(location.href).searchParams.get('reminder');if(['home','journal','health','settings','planner'].includes(view))openView(view);check();}};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 

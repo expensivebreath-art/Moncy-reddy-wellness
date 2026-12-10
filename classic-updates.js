@@ -6,7 +6,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  async function upload(file){if(!client)throw Error('Cloud unavailable. Your edit has not been saved.');if(!/^(image|video)\//.test(file.type)||file.size>25*1024*1024)throw Error('Choose an image or video under 25 MB.');const path=new Date().toISOString().slice(0,10)+'/'+crypto.randomUUID()+'.'+(file.name.split('.').pop()||'bin');const {error}=await client.storage.from('moncy-media').upload(path,file,{contentType:file.type,upsert:false});if(error)throw Error(error.message);const {data}=client.storage.from('moncy-media').getPublicUrl(path);return{id:crypto.randomUUID(),name:file.name,type:file.type,path,size:file.size,url:data.publicUrl,uploadedAt:new Date().toISOString()};}
  function openEdit(type,id){const [key,fields]=types[type],item=state[key].find(x=>String(x.id)===String(id));if(!item)return;editor.replaceChildren();const form=document.createElement('form');form.innerHTML='<h2>Edit entry</h2>';for(const field of fields){const label=document.createElement('label');label.textContent=field.replace(/([A-Z])/g,' $1');const input=document.createElement(['body','note','notes','text','instructions'].includes(field)?'textarea':'input');input.name=field;
  if(type==='task'&&field==='when'){
-  label.textContent='Planned time (optional)';
+  label.textContent='Reminder time (optional)';
   input.type='time';
   input.step='60';
   input.value=plannerTimePattern.test(item.when||'')?item.when:'';
@@ -31,6 +31,7 @@ document.addEventListener('DOMContentLoaded',()=>{
    const legacy=item.when&&!plannerTimePattern.test(item.when)&&item.when!=='Anytime';
    if(form.elements.plannerAnytime?.checked)item.when='Anytime';
    else if(value||!legacy)item.when=value||'Anytime';
+   item.reminder=plannerTimePattern.test(item.when);
   }else item[field]=value;
  }if(type==='journal')item.media=[...(item.media||[]).filter(m=>!form.querySelector(`[data-media-id="${m.id}"][data-remove="true"]`)),...added];item.updatedAt=new Date().toISOString();if(await saveState()===false){Object.keys(item).forEach(k=>delete item[k]);Object.assign(item,before);renderAll();return;}editor.close();toast('Changes saved.');}catch(error){Object.keys(item).forEach(k=>delete item[k]);Object.assign(item,before);toast('Could not save: '+error.message);}finally{save.disabled=false;}};editor.append(form);editor.showModal();}
  document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const attr=[...b.attributes].find(a=>a.name.startsWith('data-delete-'));if(!attr)return;const type=attr.name.slice(12),path=type==='water'?'water.logs':types[type]?.[0];if(!path)return;e.preventDefault();e.stopImmediatePropagation();if(!confirm('Delete this entry? This cannot be undone.'))return;const [key,child]=path.split('.'),owner=child?state[key]:state,field=child||key,list=owner[field],index=list.findIndex(x=>String(x.id)===attr.value);if(index<0)return;const record=list[index];b.disabled=true;owner[field]=list.filter(x=>x!==record);if(await saveState()===false){owner[field].splice(index,0,record);renderAll();}else toast('Entry deleted.');},true);

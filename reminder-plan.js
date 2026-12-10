@@ -1,8 +1,19 @@
 /* Pure reminder rules: stable daily keys, short grace windows, no stale backlog. */
 (function(root){
  'use strict';
+ function localDate(now){
+  return [now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+ }
+ function plannerSlots(state, now=new Date()){
+  const day=localDate(now),times=new Set();
+  for(const task of state.planner||[]){
+   if(task.reminder!==true||task.done||task.date!==day||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(task.when||''))continue;
+   times.add(task.when);
+  }
+  return [...times].sort().map(time=>({kind:'planner',time,date:day}));
+ }
  function plan(state, now, period){
-  const day=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+  const day=localDate(now);
   const minute=now.getHours()*60+now.getMinutes(),prefs=state.preferences?.notifications||{},out=[];
   const due=(time,grace=10)=>{if(!/^\d{2}:\d{2}$/.test(time||''))return false;const [h,m]=time.split(':').map(Number);return h<24&&m<60&&minute>=h*60+m&&minute<=h*60+m+grace};
   const add=(key,title,body,view='home')=>out.push({key:`${day}:${key}`,title,body,view});
@@ -22,8 +33,11 @@
   }
   if(prefs.journal===true&&due('21:00')&&!(state.journal||[]).some(item=>item.date===day))add('journal','Journaling reminder','Would a few quiet lines help you close the day?','journal');
   if(prefs.sleep===true&&due('22:00'))add('sleep','Bedtime wind-down','Begin easing into a calmer evening when you can.');
+  for(const slot of plannerSlots(state,now))if(due(slot.time,2))
+   add('planner:'+slot.time,'Day Planner reminder','A planned task is due.','planner');
   return out;
  }
  root.MoncyReminderPlan=plan;
+ root.MoncyPlannerSlots=plannerSlots;
 })(typeof window==='undefined'?globalThis:window);
 

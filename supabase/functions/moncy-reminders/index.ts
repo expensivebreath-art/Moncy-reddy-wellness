@@ -6,10 +6,10 @@ const origin = "https://expensivebreath-art.github.io";
 const api = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const kinds = {
   journal: "journal", hydration: "health", checkin: "home",
-  sleep: "home", medication: "health"
+  sleep: "home", medication: "health", planner: "planner"
 } as const;
 type Kind = keyof typeof kinds;
-type Slot = {time: string; kind: Kind};
+type Slot = {time: string; kind: Kind; date?: string};
 const cors = {"Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS", "Cache-Control": "no-store"};
 const reply = (body: unknown, status = 200) => Response.json(body, {status, headers: cors});
@@ -31,14 +31,17 @@ function cleanSubscription(input: any) {
 }
 
 function schedule(input: any) {
-  if (!Array.isArray(input.slots) || input.slots.length > 32 || typeof input.timezone !== "string" ||
+  if (!Array.isArray(input.slots) || input.slots.length > 128 || typeof input.timezone !== "string" ||
       input.timezone.length > 80) return null;
   try { new Intl.DateTimeFormat("en", {timeZone: input.timezone}); }
   catch { return null; }
   const slots: Slot[] = [];
   for (const slot of input.slots) {
     if (!slot || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(slot.time) || !Object.hasOwn(kinds, slot.kind)) return null;
-    if (!slots.some(entry => entry.time === slot.time && entry.kind === slot.kind)) slots.push(slot);
+    const date=slot.kind==="planner"?slot.date:undefined;
+    if(slot.kind==="planner"&&(typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date)))return null;
+    if (!slots.some(entry => entry.time === slot.time && entry.kind === slot.kind && entry.date === date))
+      slots.push({time:slot.time,kind:slot.kind,date});
   }
   return {slots, timezone: input.timezone};
 }
@@ -46,7 +49,7 @@ function schedule(input: any) {
 async function push(config: any, subscription: any, view: string, tag: string, test = false) {
   const payload = JSON.stringify({
     title: "Moncy Reddy Wellness",
-    body: test ? "Background notifications are ready on this device." : "A reminder is waiting for you.",
+    body: test ? "Background notifications are ready on this device." : view==="planner" ? "A planned task is due." : "A reminder is waiting for you.",
     view, tag
   });
   const request = webpush.generateRequestDetails(subscription, payload, {
@@ -78,10 +81,10 @@ async function dispatchDevice(config: any, device: any, current: Date, settings:
     if(quiet)continue;
     const enabledSlots=device.slots as Slot[];
     const activeKinds=[...new Set(enabledSlots.map(slot=>slot.kind))];
-    const slots=activeKinds.flatMap(kind=>Array.isArray(settings.times?.[kind])
+    const slots: Slot[]=activeKinds.flatMap(kind=>kind!=="planner"&&Array.isArray(settings.times?.[kind])
       ? settings.times[kind].map((time:string)=>({kind,time}))
       : enabledSlots.filter(slot=>slot.kind===kind));
-    for (const slot of slots.filter(entry => entry.time === time && !settings.paused?.includes(entry.kind))) {
+    for (const slot of slots.filter(entry => entry.time === time && (entry.kind!=="planner"||entry.date===day) && !settings.paused?.includes(entry.kind))) {
       const key = {day,time_slot:time,reminder_kind:slot.kind,device_id:device.id};
       const claim = await api.from("moncy_push_delivery").insert(key);
       if (claim.error) continue;
