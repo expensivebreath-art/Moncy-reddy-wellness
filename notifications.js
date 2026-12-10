@@ -3,6 +3,86 @@
  'use strict';
  const sent=new Set(),inFlight=new Set();
  let workerPromise,running=false,ready=false,saving=false,testing=false,lastError='';
+
+ const pushUrl='https://wyexkukpmkxoyzudawqz.supabase.co/functions/v1/moncy-reminders';
+ const vapidKey='BO6vwL4X8XF-QRwGBcS8cClHVIpGC3WDjxAu7-pa7P-w6h70K3sXPf64u2MZda4fTIq_H-D1H3w4Iian6J_Qs1E';
+ const pushStorage='moncy-background-device-v1';
+ let pushSettings=null, pushBusy=false, lastSchedule='', pendingPushSync=null;
+ try{pushSettings=JSON.parse(localStorage.getItem(pushStorage)||'null');}catch(_){}
+
+ function backgroundSchedule(){
+  const prefs=state.preferences?.notifications||{},slots=[];
+  const add=(kind,times)=>{if(prefs[kind]===true)for(const time of new Set(times))if(/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time||''))slots.push({kind,time});};
+  add('journal',['21:00']);add('hydration',['11:00','15:00','19:00']);
+  add('checkin',['08:00','14:00','21:00']);add('sleep',['22:00']);
+  add('medication',(state.medications||[]).map(med=>med.clock));
+  return {slots,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Kolkata'};
+ }
+
+ async function pushRequest(action,extra={}){
+  const response=await fetch(pushUrl,{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({action,token:pushSettings.token,...extra}),signal:AbortSignal.timeout(12000)});
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error||'Background notification service is unavailable.');
+  return result;
+ }
+
+ function syncBackgroundSchedule(){
+  if(!ready||!pushSettings?.enabled||pushBusy||pendingPushSync)return;
+  const schedule=backgroundSchedule(),snapshot=JSON.stringify(schedule);
+  if(snapshot===lastSchedule)return;
+  pendingPushSync=pushRequest('sync',schedule)
+   .then(()=>{lastSchedule=snapshot;})
+   .catch(error=>{lastError=error.message;sync();})
+   .finally(()=>{pendingPushSync=null;});
+ }
+
+ function setupBackgroundControls(dialog){
+  const wrapper=document.createElement('div');
+  wrapper.innerHTML='<p><strong>Background reminders on this device</strong></p><p class="muted">Private banners can arrive when this site is closed. Choose reminder categories above. Period estimates stay in the open-site reminders.</p><input id="moncyPushCode" type="password" placeholder="Pairing code" aria-label="Background notification pairing code" autocomplete="off"><button type="button" class="btn soft small" id="moncyPushToggle"></button>';
+  dialog.append(wrapper);
+  const code=wrapper.querySelector('input'),button=wrapper.querySelector('button');
+  const paint=()=>{
+   code.hidden=Boolean(pushSettings?.paired);
+   button.textContent=pushSettings?.enabled?'Turn off background reminders':'Enable background reminders';
+  };
+  paint();
+  button.addEventListener('click',async()=>{
+   if(pushBusy)return;
+   pushBusy=true;button.disabled=true;
+   try{
+    if(pendingPushSync)await pendingPushSync;
+    if(pushSettings?.enabled){
+     await pushRequest('disable');
+     pushSettings.enabled=false;
+     localStorage.setItem(pushStorage,JSON.stringify(pushSettings));
+     lastSchedule='';lastError='Background reminders are off on this device.';
+     return;
+    }
+    const pairingCode=code.value.trim().toLowerCase();
+    if(!pushSettings?.paired&&!/^[a-f0-9]{32}$/.test(pairingCode))throw new Error('Enter the device pairing code.');
+    if(!await request())return;
+    const registration=await worker();
+    if(!registration?.pushManager)throw new Error('This browser does not support background push. Try Chrome on Android.');
+    const publicKey=Uint8Array.from(atob(vapidKey.replace(/-/g,'+').replace(/_/g,'/')+'='),character=>character.charCodeAt(0));
+    const subscription=await registration.pushManager.getSubscription()||
+     await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:publicKey});
+    if(!pushSettings?.token){
+     const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');
+     pushSettings={token,enabled:false,paired:false};
+     localStorage.setItem(pushStorage,JSON.stringify(pushSettings));
+    }
+    const schedule=backgroundSchedule();
+    await pushRequest('enable',{subscription:subscription.toJSON(),code:pairingCode,...schedule});
+    pushSettings.enabled=pushSettings.paired=true;
+    localStorage.setItem(pushStorage,JSON.stringify(pushSettings));
+    lastSchedule=JSON.stringify(schedule);
+    code.value='';
+    lastError='Background reminders enabled. Send a test notification to check this device.';
+   }catch(error){lastError=error.message;}
+   finally{pushBusy=false;button.disabled=false;paint();sync();}
+  });
+ }
  const appleMobile=()=>/iPhone|iPad|iPod/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const installNeeded=()=>appleMobile()&&!navigator.standalone&&!window.matchMedia('(display-mode: standalone)').matches;
  const unavailable=()=>installNeeded()?'On iPhone or iPad, open this site in Safari, choose Share → Add to Home Screen, then open it from the new icon.':'Notifications need HTTPS and a browser that supports them.';
@@ -16,7 +96,7 @@
   });
   const current=permission();
   const message=lastError||(current==='granted'
-   ?'Notifications are allowed. Scheduled reminders need this site to be open.'
+   ?(pushSettings?.enabled?'Background reminders are enabled on this device.':'Notifications are allowed. Enable background reminders to receive them when this site is closed.')
    :current==='denied'?'Notifications are blocked. Allow them in your browser or device settings, then try again.'
    :current==='unsupported'||installNeeded()?unavailable():'Allow notifications, then choose the reminders you want.');
   for(const id of ['notificationStatus','notificationDialogStatus']){
@@ -68,7 +148,9 @@
   if(!ready||running||permission()!=='granted')return;
   running=true;
   try{let period=null;try{period=periodStats();}catch(_){}
-   for(const item of MoncyReminderPlan(state,now,period))await sendOnce(item);
+   for(const item of MoncyReminderPlan(state,now,period)){
+    if(!pushSettings?.enabled||item.key.includes(':period:'))await sendOnce(item);
+   }
   }catch(_){lastError='A reminder could not be checked. Please retry.';}finally{running=false;sync();}
  }
  async function request(){
@@ -94,11 +176,17 @@
   const button=event.currentTarget;
   button.disabled=true;
   try{
+   if (pushSettings?.enabled) {
+    await pushRequest('test');
+    lastError='Background test sent. Check your notification tray.';
+    toast('Background test sent.');
+    return;
+   }
    if(await request()&&await show({key:'test:'+Date.now(),title:'Moncy Wellness test notification',body:'Notifications are working on this device.',view:'settings'})){
     lastError='Test sent. If you did not see a banner, check Notification Center and Focus or Do Not Disturb.';
     toast('Test notification sent.');
    }
-  }finally{testing=false;button.disabled=false;sync();}
+  }catch(error){lastError=error.message;}finally{testing=false;button.disabled=false;sync();}
  }
  function createDialog(bell){
   const dialog=document.createElement('dialog');
@@ -114,6 +202,7 @@
    row.querySelector('input').setAttribute('aria-label',name);
    input.setAttribute('aria-label',name);
   });
+  setupBackgroundControls(dialog);
   document.body.append(dialog);
   dialog.querySelector('#allowNotifications').addEventListener('click',async()=>{if(await request())check();});
   dialog.querySelector('#dialogTestNotification').addEventListener('click',testNotification);
@@ -138,13 +227,13 @@
    }finally{saving=false;sync();}
   }));
   document.getElementById('testNotification')?.addEventListener('click',testNotification);
-  const render=window.renderAll;window.renderAll=function(){render.apply(this,arguments);sync();};
+  const render=window.renderAll;window.renderAll=function(){render.apply(this,arguments);sync();syncBackgroundSchedule();};
   document.addEventListener('visibilitychange',()=>{sync();if(!document.hidden)check();});window.addEventListener('focus',()=>{sync();check();});
   navigator.serviceWorker?.addEventListener('message',event=>{if(event.data?.type==='moncy-reminder-open'&&['home','journal','health','settings'].includes(event.data.view))openView(event.data.view);});
-  setInterval(check,30000);sync();
+  setInterval(()=>{syncBackgroundSchedule();check();},30000);sync();
   if(document.getElementById('appView')&&!document.getElementById('appView').classList.contains('hidden'))window.MoncyNotifications.loaded();
  }
- window.MoncyNotifications={check,sync,sendOnce,show,loaded(){ready=true;sync();const view=new URL(location.href).searchParams.get('reminder');if(['home','journal','health','settings'].includes(view))openView(view);check();}};
+ window.MoncyNotifications={check,sync,sendOnce,show,loaded(){ready=true;sync();syncBackgroundSchedule();const view=new URL(location.href).searchParams.get('reminder');if(['home','journal','health','settings'].includes(view))openView(view);check();}};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 

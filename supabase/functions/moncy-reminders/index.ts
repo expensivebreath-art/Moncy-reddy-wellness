@@ -1,0 +1,155 @@
+import webpush from "npm:web-push@3.6.7";
+import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+
+const origin = "https://expensivebreath-art.github.io";
+const api = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const kinds = {
+  journal: "journal", hydration: "health", checkin: "home",
+  sleep: "home", medication: "health"
+} as const;
+type Kind = keyof typeof kinds;
+type Slot = {time: string; kind: Kind};
+const cors = {"Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS", "Cache-Control": "no-store"};
+const reply = (body: unknown, status = 200) => Response.json(body, {status, headers: cors});
+
+async function digest(input: string) {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function cleanSubscription(input: any) {
+  if (typeof input?.endpoint !== "string" || input.endpoint.length > 4096 ||
+      !/^[\w-]{87}$/.test(input.keys?.p256dh || "") || !/^[\w-]{22}$/.test(input.keys?.auth || "")) return null;
+  let url: URL;
+  try { url = new URL(input.endpoint); } catch { return null; }
+  const host = url.hostname;
+  if (url.protocol !== "https:" || url.port || url.username || url.password || url.hash ||
+     !["fcm.googleapis.com", "updates.push.services.mozilla.com", "web.push.apple.com"].includes(host)) return null;
+  return {endpoint: url.href, keys: {p256dh:input.keys.p256dh, auth:input.keys.auth}};
+}
+
+function schedule(input: any) {
+  if (!Array.isArray(input.slots) || input.slots.length > 32 || typeof input.timezone !== "string" ||
+      input.timezone.length > 80) return null;
+  try { new Intl.DateTimeFormat("en", {timeZone: input.timezone}); }
+  catch { return null; }
+  const slots: Slot[] = [];
+  for (const slot of input.slots) {
+    if (!slot || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(slot.time) || !Object.hasOwn(kinds, slot.kind)) return null;
+    if (!slots.some(entry => entry.time === slot.time && entry.kind === slot.kind)) slots.push(slot);
+  }
+  return {slots, timezone: input.timezone};
+}
+
+async function push(config: any, subscription: any, view: string, tag: string, test = false) {
+  const payload = JSON.stringify({
+    title: "Moncy Reddy Wellness",
+    body: test ? "Background notifications are ready on this device." : "A reminder is waiting for you.",
+    view, tag
+  });
+  const request = webpush.generateRequestDetails(subscription, payload, {
+    TTL: test ? 60 : 180,
+    vapidDetails: {subject: "https://expensivebreath-art.github.io/Moncy-reddy-wellness/",
+      publicKey: config.vapid_public, privateKey: config.vapid_private}
+  });
+  const response = await fetch(request.endpoint, {
+    method: "POST", headers: request.headers, body: request.body, redirect: "error",
+    signal: AbortSignal.timeout(8000)
+  });
+  return response.status;
+}
+
+async function dispatch(config: any) {
+  const {data: device, error} = await api.from("moncy_push_device").select("*").eq("id", 1).maybeSingle();
+  if (error) return reply({error: "Device lookup failed."}, 503);
+  if (!device?.enabled) return reply({sent: 0});
+  const current = new Date();
+  const format = new Intl.DateTimeFormat("en-CA", {
+    timeZone: device.timezone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  });
+  let sent = 0;
+  await api.from("moncy_push_delivery").delete().lt("day",new Date(current.getTime()-7*86400000).toISOString().slice(0,10));
+  for (let offset = 0; offset <= 2; offset++) {
+    const parts = Object.fromEntries(format.formatToParts(new Date(current.getTime()-offset*60000)).map(part=>[part.type,part.value]));
+    const day = parts.year+"-"+parts.month+"-"+parts.day;
+    const time = parts.hour+":"+parts.minute;
+    for (const slot of (device.slots as Slot[]).filter(entry => entry.time === time)) {
+      const key = {day,time_slot:time,reminder_kind:slot.kind};
+      const claim = await api.from("moncy_push_delivery").insert(key);
+      if (claim.error) continue;
+      let status = 0;
+      try { status = await push(config, device.subscription, kinds[slot.kind], day+":"+time+":"+slot.kind); }
+      catch { /* A subsequent cron run can retry within the short delivery window. */ }
+      if (status >= 200 && status < 300) sent++;
+      else if (status === 404 || status === 410) {
+        await api.from("moncy_push_device").update({enabled:false}).eq("id",1).eq("token_hash",device.token_hash);
+        return reply({sent,expired:true});
+      } else await api.from("moncy_push_delivery").delete().match(key);
+    }
+  }
+  return reply({sent});
+}
+
+Deno.serve(async request => {
+  if (request.method === "OPTIONS" && request.headers.get("origin") === origin) return new Response(null,{headers:cors});
+  if (request.method !== "POST") return reply({error:"Method not allowed."},405);
+  const cron = request.headers.get("x-moncy-cron");
+  if (!cron && request.headers.get("origin") !== origin) return reply({error:"Forbidden."},403);
+  try {
+    const {data: config, error} = await api.from("moncy_push_config").select("*").eq("id",1).single();
+    if (error || !config) return reply({error:"Push configuration unavailable."},503);
+    if (cron) return cron === config.cron_secret ? await dispatch(config) : reply({error:"Forbidden."},403);
+    const bytes = new Uint8Array(8193);
+    let length = 0;
+    const stream = request.body?.getReader();
+    if (!stream) return reply({error:"Invalid request."},400);
+    for (;;) {
+      const {done,value} = await stream.read();
+      if (done) break;
+      if (length + value.length > 8192) { await stream.cancel(); return reply({error:"Request too large."},413); }
+      bytes.set(value,length); length += value.length;
+    }
+    let body;
+    try { body=JSON.parse(new TextDecoder().decode(bytes.subarray(0,length))); }
+    catch { return reply({error:"Invalid request."},400); }
+    if (!/^[a-f0-9]{64}$/.test(body?.token || "")) return reply({error:"Invalid device key."},400);
+    const token_hash = await digest(body.token);
+    if (body.action === "enable") {
+      const subscription = cleanSubscription(body.subscription), settings = schedule(body);
+      if (!subscription || !settings) return reply({error:"This browser’s push subscription could not be registered."},400);
+      const {data: existing, error: lookupError} = await api.from("moncy_push_device").select("token_hash,enabled").eq("id",1).maybeSingle();
+      if (lookupError) return reply({error:"Device lookup failed."},503);
+      if (existing?.token_hash === token_hash) {
+        const {error} = await api.from("moncy_push_device").update({...settings,subscription,enabled:true}).eq("id",1).eq("token_hash",token_hash);
+        return error ? reply({error:"Could not update device."},503) : reply({enabled:true});
+      }
+      if (existing || !/^[a-f0-9]{32}$/.test(body.code || "") ||
+          await digest(body.code) !== config.pairing_hash) return reply({error:"Pairing code invalid or already in use."},403);
+      const {error} = await api.from("moncy_push_device").insert({id:1,token_hash,subscription,...settings});
+      return error ? reply({error:"Could not pair this device."},409) : reply({enabled:true});
+    }
+    const {data:device,error:lookupError} = await api.from("moncy_push_device").select("subscription,enabled")
+      .eq("id",1).eq("token_hash",token_hash).maybeSingle();
+    if (lookupError) return reply({error:"Device lookup failed."},503);
+    if (!device) return reply({error:"Device is not paired."},403);
+    if (body.action === "disable") {
+      const {error} = await api.from("moncy_push_device").update({enabled:false}).eq("id",1).eq("token_hash",token_hash);
+      return error ? reply({error:"Could not turn off background reminders."},503) : reply({enabled:false});
+    }
+    if (body.action === "sync" && device.enabled) {
+      const settings = schedule(body);
+      if (!settings) return reply({error:"Invalid reminder schedule."},400);
+      const {error} = await api.from("moncy_push_device").update(settings).eq("id",1).eq("token_hash",token_hash).eq("enabled",true);
+      return error ? reply({error:"Could not update reminder times."},503) : reply({enabled:true});
+    }
+    if (body.action === "test" && device.enabled) {
+      const status = await push(config, device.subscription, "settings", "push-test", true);
+      return status >= 200 && status < 300 ? reply({sent:true}) : reply({error:"The device did not accept the push."},502);
+    }
+    return reply({error:"Background reminders are disabled."},409);
+  } catch {
+    return reply({error:"Notification service unavailable."},503);
+  }
+});
