@@ -373,8 +373,16 @@
     border-color: color-mix(in srgb,var(--line),#b88466 25%);
   }
   #journal .journal-tools > .btn.soft {
+    --journal-tool-size: clamp(1.45rem, 6.2vw, 1.9rem);
     position: relative;
-    column-gap: .48rem;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    align-self: stretch;
+    text-align: start;
+    gap: .48rem;
     min-height: 3.35rem;
     padding-inline: clamp(.32rem, 1.8vw, .68rem) !important;
     font-weight: 600;
@@ -385,8 +393,9 @@
   #journal .journal-tools > .btn.soft::before {
     content: "";
     flex: none;
-    width: clamp(1.45rem, 6.2vw, 1.9rem);
-    height: clamp(1.45rem, 6.2vw, 1.9rem);
+    inline-size: var(--journal-tool-size);
+    block-size: var(--journal-tool-size);
+    align-self: center;
     background: var(--journal-tool-icon) center / contain no-repeat;
     filter: drop-shadow(0 1px 1px #17081266);
     transition: transform .18s ease, filter .2s ease;
