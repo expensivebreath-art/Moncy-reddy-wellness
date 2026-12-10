@@ -12,6 +12,23 @@
 <link rel="manifest" href="notifications.webmanifest"><style>
   #journalStreakBar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; margin-top: .75rem; text-align: start; }
   #journalStreakBar .streak-value { margin-inline-start: auto; }
+  #journalStreakBar { flex-wrap: wrap; }
+  .journal-week { display: flex; gap: .35rem; width: 100%; }
+  .journal-week span { flex: 1; text-align: center; border: 1px solid currentColor; border-radius: .42rem; padding: .24rem 0; }
+  .journal-week .journal-day-done { background: var(--rose); color: var(--paper); }
+  #journalStreakDialog .journal-awards { margin: 1rem 0; }
+  #journalStreakDialog #journalAwardsList li { display: grid; grid-template-columns: 3.3rem minmax(0, 1fr) auto; align-items: center; }
+  #journalStreakDialog .award-status { font-size: .78rem; text-align: end; }
+  #journalStreakDialog summary { cursor: pointer; width: fit-content; }
+  .memory-pin { position: relative; display: block; width: 2.75rem; height: 2rem; border: 2px solid #c39a54; box-shadow: inset 0 0 0 1px #f7dfad, 0 2px 4px #140c1e55; }
+  .ticket-pin { height: 1.65rem; border-radius: .4rem; background: #f2d6a0; }
+  .ticket-pin::after { content: ''; position: absolute; inset: .24rem; border: 1px dashed #846333; border-radius: .15rem; }
+  .camera-pin { border-radius: .38rem; background: linear-gradient(#a9c5ad 70%, #617b67 70%); }
+  .camera-pin::before { content: ''; position: absolute; width: .84rem; height: .84rem; top: .3rem; left: .8rem; border-radius: 50%; border: 2px solid #e0ba73; background: radial-gradient(circle at 35% 35%, #abc5d7, #23363c 55%); }
+  .camera-pin::after { content: ''; position: absolute; width: .33rem; height: .3rem; top: .24rem; right: .22rem; border-radius: .08rem; background: #344a44; }
+  .album-pin { width: 2.25rem; height: 2.15rem; margin-inline-start: .2rem; border-radius: .32rem; background: linear-gradient(90deg, #4a172e 20%, #8a425b 22%, #5a233d 29%); }
+  .album-pin::after { content: ''; position: absolute; inset: .4rem .25rem .4rem .65rem; border: 1px solid #d4b478; border-radius: .1rem; background: linear-gradient(145deg, #e8d5ad 49%, #a8936f 50%); }
+  #journalAwardsList [data-earned="false"] .memory-pin { opacity: .55; }
   #journalStreakDialog { box-sizing: border-box; width: min(32rem, calc(100% - 2rem)); max-height: 85dvh; overflow: auto; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 1.25rem; padding: clamp(1rem, 5vw, 1.5rem); }
   #journalStreakDialog::backdrop { background: rgb(20 15 24 / .55); }
   #journalStreakDialog header { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
@@ -37,7 +54,8 @@
   <section class="main-area"><header class="topbar"><div><div class="time-greeting" id="timeGreeting"></div><div class="date-line" id="todayLabel"></div></div><div class="top-actions"><span class="encryption-badge" title="Lock icon">🔒 end to end</span><div class="theme-switch" role="group" aria-label="Appearance"><button type="button" class="theme-choice active" id="lightThemeBtn" aria-pressed="true" title="Light theme">☼ <span>Light</span></button><button type="button" class="theme-choice" id="darkThemeBtn" aria-pressed="false" title="Dark theme">☾ <span>Dark</span></button></div><button type="button" id="notifyBtn" class="icon-btn" title="Notifications" aria-label="Notifications" aria-haspopup="dialog" aria-controls="notificationDialog"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10a6 6 0 1 0-12 0c0 5-2 6-3 8h18c-1-2-3-3-3-8ZM10 21a2 2 0 0 0 4 0M4 4 2 7m18-3 2 3"/></svg></button><button type="button" class="avatar" id="avatarBtn" aria-label="Change profile photo" title="Change profile photo">M</button></div></header>
     <section id="home" class="view active-view"><div class="welcome"><div><button type="button" class="home-avatar" id="homeAvatar" aria-label="Change profile photo">M</button><p class="eyebrow">A SMALL PAUSE, JUST FOR YOU</p><h1>Hello, Moncy <span>♡</span></h1><p class="lead">You don't have to do everything today. Just take one kind step.</p><div class="welcome-actions"><button class="btn primary" data-goto="health">Check in with yourself <span>↗</span></button><button class="btn soft" type="button" id="homeStateMindShortcut">State of mind</button><button class="btn soft" data-goto="journal">Write a little</button><button class="btn soft" type="button" id="homeWaterGoalShortcut" data-goto="health">Water goal</button></div>
 <button id="journalStreakBar" type="button" class="btn soft" aria-haspopup="dialog" aria-controls="journalStreakDialog">
-  <span>Journal streak</span><strong id="journalStreakValue" class="streak-value">0 days</strong><span aria-hidden="true">›</span>
+  <span>Journal insights</span><strong id="journalStreakValue" class="streak-value">0 days</strong><span aria-hidden="true">›</span>
+  <span class="journal-week" id="journalHomeWeek"></span>
 </button></div><div class="sun-art scene-art" id="themeScene" aria-label="Animated theme scene">
         <div class="theme-delight-card" id="themeDelightCard" aria-live="polite"><span class="delight-kicker" id="delightKicker">A LITTLE SOMETHING</span><p id="delightMessage">A tiny surprise is waiting for you ♡</p></div>
         
@@ -151,13 +169,24 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <dialog id="journalStreakDialog" aria-labelledby="journalStreakTitle">
   <header>
-    <h2 id="journalStreakTitle">Journal streak</h2>
+    <h2 id="journalStreakTitle">Journal insights</h2>
     <form method="dialog"><button class="btn soft" autofocus>Close</button></form>
   </header>
   <p class="muted" id="journalStreakEncouragement"></p>
   <p id="journalStreakSummary"></p>
-  <h3 id="journalStreakHistoryTitle">Streak history</h3>
-  <ol id="journalStreakHistory" class="streak-history" aria-labelledby="journalStreakHistoryTitle"></ol>
+  <div class="journal-week" id="journalDialogWeek"></div>
+  <section class="journal-awards" aria-labelledby="journalAwardsTitle">
+    <h3 id="journalAwardsTitle">Collected Memories</h3>
+    <ul id="journalAwardsList" class="streak-history">
+      <li data-milestone="3"><span class="memory-pin ticket-pin" aria-hidden="true"></span><span><strong>Ticket Stub</strong><br>3 days in a row</span><span class="award-status"></span></li>
+      <li data-milestone="7"><span class="memory-pin camera-pin" aria-hidden="true"></span><span><strong>Instant Camera</strong><br>7 days in a row</span><span class="award-status"></span></li>
+      <li data-milestone="14"><span class="memory-pin album-pin" aria-hidden="true"></span><span><strong>Photo Album</strong><br>14 days in a row</span><span class="award-status"></span></li>
+    </ul>
+    <p id="journalNextAward" class="muted"></p>
+  </section>
+  <details id="journalStreakHistorySection"><summary id="journalStreakHistoryTitle">View streak history</summary>
+    <ol id="journalStreakHistory" class="streak-history" aria-labelledby="journalStreakHistoryTitle"></ol>
+  </details>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="records-core.js"></script><script src="activity-log.js"></script><script src="app.js"></script><script src="reminder-plan.js"></script><script src="sanctuary-content.js"></script><script src="extras.js"></script><script src="sanctuary.js"></script><script src="theme-delight.js"></script><script src="enhancements.js?v=4"></script><script src="notifications.js?v=2"></script><script src="records-features.js"></script><script src="classic-updates.js?v=2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -182,7 +211,29 @@
   const dateFormat = new Intl.DateTimeFormat(undefined, {
     day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'
   });
+  const weekFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' });
+  const weekViews = ['journalHomeWeek', 'journalDialogWeek'].map(id => document.getElementById(id));
+  const awards = [...document.querySelectorAll('#journalAwardsList [data-milestone]')];
   let previousMessage;
+
+  function renderWeek(today, days) {
+    const weekday = new Date(today * millisecondsPerDay).getUTCDay();
+    const monday = today - (weekday + 6) % 7;
+    const week = Array.from({length: 7}, (_, index) => {
+      const day = monday + index;
+      return { name: weekFormat.format(day * millisecondsPerDay), done: days.has(day) };
+    });
+    for (const view of weekViews) {
+      view.replaceChildren(...week.map(({name, done}) => {
+        const marker = document.createElement('span');
+        marker.textContent = name.slice(0, 2);
+        marker.classList.toggle('journal-day-done', done);
+        marker.setAttribute('aria-label', name + (done ? ', entry saved' : ', no entry'));
+        return marker;
+      }));
+    }
+    return week.filter(day => day.done).length;
+  }
 
   function calendarDay(date) {
     return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / millisecondsPerDay;
@@ -201,7 +252,8 @@
   }
 
   function render() {
-    const today = calendarDay(new Date());
+    const now = new Date();
+    const today = calendarDay(now);
     const days = [...new Set((state.journal || []).filter(Boolean).map(entryDay))]
       .filter(day => Number.isFinite(day) && day <= today)
       .sort((left, right) => left - right);
@@ -214,13 +266,30 @@
 
     const latest = streaks.at(-1);
     const current = latest && latest.end >= today - 1 ? latest.end - latest.start + 1 : 0;
-    value.textContent = label(current);
+    value.textContent = label(current) + ' in a row';
+    const weekly = renderWeek(today, new Set(days));
     if (!dialog.open) return;
 
     const best = streaks.reduce((longest, streak) => Math.max(longest, streak.end - streak.start + 1), 0);
+    const monthStart = Date.UTC(now.getFullYear(), now.getMonth(), 1) / millisecondsPerDay;
+    const monthly = days.filter(day => day >= monthStart).length;
     summary.textContent = streaks.length
-      ? 'Current: ' + label(current) + ' · Best: ' + label(best)
+      ? 'Best: ' + label(best) + ' · This week: ' + weekly + ' of 7 days · This month: ' + label(monthly)
       : 'Your first saved journal entry starts your streak.';
+
+    let nextMilestone = null;
+    for (const award of awards) {
+      const milestone = Number(award.dataset.milestone);
+      const qualifying = streaks.find(({start, end}) => end - start + 1 >= milestone);
+      award.dataset.earned = String(Boolean(qualifying));
+      award.querySelector('.award-status').textContent = qualifying
+        ? 'Earned ' + dateFormat.format((qualifying.start + milestone - 1) * millisecondsPerDay)
+        : 'Locked';
+      if (!qualifying && nextMilestone === null) nextMilestone = milestone;
+    }
+    document.getElementById('journalNextAward').textContent = nextMilestone === null
+      ? 'All three awards earned.'
+      : 'Next award: ' + current + ' of ' + nextMilestone + ' days';
     const rows = streaks.map(({start, end}) => {
       const row = document.createElement('li');
       const dates = document.createElement('span');
@@ -233,7 +302,7 @@
       return row;
     });
     history.replaceChildren(...rows);
-    document.getElementById('journalStreakHistoryTitle').hidden = !rows.length;
+    document.getElementById('journalStreakHistorySection').hidden = !rows.length;
   }
 
   bar.addEventListener('click', () => {
