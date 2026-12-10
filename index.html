@@ -13,9 +13,14 @@
   #journalStreakBar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; margin-top: .75rem; text-align: start; }
   #journalStreakBar .streak-value { margin-inline-start: auto; }
   #journalStreakBar { flex-wrap: wrap; }
-  .journal-week { display: flex; gap: .35rem; width: 100%; }
-  .journal-week span { flex: 1; text-align: center; border: 1px solid currentColor; border-radius: .42rem; padding: .24rem 0; }
-  .journal-week .journal-day-done { background: var(--rose); color: var(--paper); }
+  .journal-week { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; padding-top: .18rem; isolation: isolate; }
+  .journal-week::before { content: ''; position: absolute; top: .46rem; inset-inline: calc(100% / 14); height: 1px; background: currentColor; opacity: .4; z-index: -1; }
+  .journal-week span { display: grid; justify-items: center; gap: .28rem; font-size: .73rem; line-height: 1.35; text-align: center; padding-bottom: .2rem; position: relative; }
+  .journal-week span::before { content: ''; box-sizing: border-box; width: .56rem; height: .56rem; border: 1px solid currentColor; border-radius: 50%; background: var(--paper); }
+  .journal-week .journal-day-done::before { background: currentColor; }
+  .journal-week .journal-day-today { font-weight: 700; }
+  .journal-week .journal-day-today::after { content: ''; position: absolute; bottom: 0; width: .72rem; height: 1px; background: currentColor; }
+  #journalStreakBar { border-radius: 1rem !important; padding-block: .7rem !important; }
   #journalStreakDialog .journal-awards { margin: 1rem 0; }
   #journalStreakDialog #journalAwardsList li { display: grid; grid-template-columns: 3.3rem minmax(0, 1fr) auto; align-items: center; }
   #journalStreakDialog .award-status { font-size: .78rem; text-align: end; }
@@ -321,6 +326,48 @@
     countOpen();
   })();
 </script>
+<style>
+  #journal .journal-compose > label, #journal .journal-compose > .form-grid > label {
+    display: grid; gap: .4rem; min-width: 0; margin: 0; font-size: .86rem;
+  }
+  #journal .journal-compose > label + label,
+  #journal .journal-compose > .form-grid { margin-top: .95rem; }
+  #journal .journal-compose > .form-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: .95rem; }
+  #journal .journal-compose :is(#journalTitle,#journalMood,#journalPrompt,#journalBody) {
+    box-sizing: border-box; width: 100%; min-width: 0; margin: 0;
+    padding: .65rem .78rem; font-size: 1rem !important; border-radius: .7rem;
+  }
+  #journal .journal-compose :is(#journalTitle,#journalMood,#journalPrompt) { height: 3rem; }
+  #journal .journal-compose #journalBody { min-height: 10rem; resize: vertical; }
+  #journal .journal-compose > .journal-tools {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 0; margin: 1rem 0 .75rem; border-block: 1px solid var(--line);
+  }
+  #journal .journal-tools > .btn.soft {
+    display: flex; justify-content: flex-start; align-items: center; text-align: start;
+    width: 100%; min-width: 0; min-height: 3rem; margin: 0;
+    padding: .48rem .45rem !important; border: 0 !important; border-radius: 0 !important;
+    background: transparent !important; box-shadow: none !important; transform: none !important;
+    font-size: .8rem; line-height: 1.3; white-space: normal; overflow-wrap: anywhere;
+  }
+  #journal .journal-tools > :is(.media-label,#openJournalGallery) { border-bottom: 1px solid var(--line) !important; }
+  #journal .journal-tools > .btn.soft:is(:hover,:focus-visible,:active),
+  #journal .journal-tools > .media-label:focus-within {
+    background: color-mix(in srgb,var(--rose) 12%,transparent) !important;
+  }
+  #journal .journal-tools #journalPhoto {
+    position: absolute; width: 1px; height: 1px; padding: 0;
+    clip-path: inset(50%); overflow: hidden;
+  }
+  #journal .journal-tools .media-label:focus-within { outline: 2px solid var(--rose); outline-offset: -2px; }
+  #journal .journal-compose #saveJournal { width: 100%; min-height: 3rem; }
+  #journal .journal-compose > :is(#journalGalleryStatus,#journalRecordStatus,#journalLocationText,#journalMediaPreview,#journalGalleryPreview):empty { display: none; }
+  #letters label:has(> :is(#letterTitle,#letterBody)) { font-size: .8rem; }
+  #letters :is(#letterTitle,#letterBody) { font-size: .94rem !important; line-height: 1.5; }
+  @media (max-width:720px) {
+    #letters :is(#letterTitle,#letterBody) { font-size: 16px !important; }
+  }
+</style>
 </head>
 <body>
 <div class="petal petal-a"></div><div class="petal petal-b"></div>
@@ -345,7 +392,7 @@
   <section class="main-area"><header class="topbar"><div><div class="time-greeting" id="timeGreeting"></div><div class="date-line" id="todayLabel"></div></div><div class="top-actions"><span class="encryption-badge" title="Lock icon">🔒 end to end</span><div class="theme-switch" role="group" aria-label="Appearance"><button type="button" class="theme-choice active" id="lightThemeBtn" aria-pressed="true" title="Light theme">☼ <span>Light</span></button><button type="button" class="theme-choice" id="darkThemeBtn" aria-pressed="false" title="Dark theme">☾ <span>Dark</span></button></div><button type="button" id="notifyBtn" class="icon-btn" title="Notifications" aria-label="Notifications" aria-haspopup="dialog" aria-controls="notificationDialog"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10a6 6 0 1 0-12 0c0 5-2 6-3 8h18c-1-2-3-3-3-8ZM10 21a2 2 0 0 0 4 0M4 4 2 7m18-3 2 3"/></svg></button><button type="button" class="avatar" id="avatarBtn" aria-label="Change profile photo" title="Change profile photo">M</button></div></header>
     <section id="home" class="view active-view"><div class="welcome"><div><button type="button" class="home-avatar" id="homeAvatar" aria-label="Change profile photo">M</button><p class="eyebrow">A SMALL PAUSE, JUST FOR YOU</p><h1>Hello, Moncy <span>♡</span></h1><p class="lead">You don't have to do everything today. Just take one kind step.</p><div class="welcome-actions"><button class="btn primary" data-goto="health">Check in with yourself <span>↗</span></button><button class="btn soft" type="button" id="homeStateMindShortcut">State of mind</button><button class="btn soft" data-goto="journal">Write a little</button><button class="btn soft" type="button" id="homeWaterGoalShortcut" data-goto="health">Water goal</button></div>
 <button id="journalStreakBar" type="button" class="btn soft" aria-haspopup="dialog" aria-controls="journalStreakDialog">
-  <span>Journal insights</span><strong id="journalStreakValue" class="streak-value">0 days</strong><span aria-hidden="true">›</span>
+  <span>Journal Streak</span><strong id="journalStreakValue" class="streak-value">0 days</strong><span aria-hidden="true">›</span>
   <span class="journal-week" id="journalHomeWeek"></span>
 </button></div><div class="sun-art scene-art" id="themeScene" aria-label="Animated theme scene">
         <div class="theme-delight-card" id="themeDelightCard" aria-live="polite"><span class="delight-kicker" id="delightKicker">A LITTLE SOMETHING</span><p id="delightMessage">A tiny surprise is waiting for you ♡</p></div>
@@ -384,7 +431,7 @@
       <div id="health-water" class="health-panel hidden"><article class="panel"><div class="panel-head"><div><p class="eyebrow">HYDRATION</p><h2>A sip at a time</h2><p class="muted">Set a personal goal that suits your circumstances.</p></div><span class="feature-icon blue">♧</span></div><div class="water-big"><strong id="waterBigTotal">0</strong><span>ml today</span></div><div class="progress-track tall"><span id="waterBigProgress"></span></div><div class="water-quick big-quick"><button data-water="150">+150 ml</button><button data-water="250">+250 ml</button><button data-water="350">+350 ml</button><button data-water="500">+500 ml</button></div><div class="form-grid single"><label>Daily goal (ml)<input id="waterGoal" type="number" min="250" max="6000" step="250" value="2000"></label></div><button id="saveWaterGoal" class="btn soft">Update water goal</button><div class="entry-list" id="waterHistory"></div></article></div>
       <div id="health-checkin" class="health-panel hidden"><article class="panel"><div class="panel-head"><div><p class="eyebrow">DAILY CHECK-IN</p><h2>How are you feeling?</h2></div><span class="flower-stamp">♡</span></div><label>Mood</label><div class="mood-options" id="detailMood"><button data-mood="Lovely">☀️<span>Lovely</span></button><button data-mood="Okay">🌷<span>Okay</span></button><button data-mood="Tired">☁️<span>Tired</span></button><button data-mood="Overwhelmed">🌧️<span>Overwhelmed</span></button><button data-mood="Low">🌙<span>A little low</span></button></div><div class="form-grid"><label>Energy<select id="energy"><option>Choose…</option><option>High</option><option>Steady</option><option>Low</option></select></label><label>Sleep (hours)<input id="sleepHours" type="number" min="0" max="24" step="0.5" placeholder="e.g. 7.5"></label><label>Symptoms / discomfort<input id="checkSymptoms" placeholder="Optional"></label><label>Stress<select id="stress"><option>Choose…</option><option>Low</option><option>Manageable</option><option>High</option></select></label></div><label>Notes<textarea id="checkNotes" placeholder="What would help you feel cared for today?"></textarea></label><button id="saveDetailedCheck" class="btn primary">Save check-in</button><div class="entry-list" id="checkHistory"></div></article></div>
     </section>
-    <section id="journal" class="view"><div class="page-title"><p class="eyebrow">MAKE SPACE FOR YOURSELF</p><h1>Your journal</h1><p class="lead">Words, photos, sounds, and little details from your day.</p></div><article class="panel journal-compose"><label>Entry title<input id="journalTitle" placeholder="A small moment…"></label><label>Your thoughts<textarea id="journalBody" rows="7" placeholder="Start wherever you are."></textarea></label><div class="form-grid"><label>How are you feeling?<select id="journalMood"><option value="">Choose a mood (optional)</option><option>Very pleasant</option><option>Pleasant</option><option>Slightly pleasant</option><option>Neutral</option><option>Slightly unpleasant</option><option>Unpleasant</option><option>Very unpleasant</option><option>Grateful</option><option>Calm</option><option>Anxious</option><option>Overwhelmed</option><option>Excited</option><option>Tired</option></select></label><label>Journal prompt<select id="journalPrompt"><option value="">Choose a prompt</option><option>What was a moment today you want to remember?</option><option>What affected your state of mind today?</option><option>What did you need today, and did you get it?</option><option>What made you smile, even a little?</option><option>What are you learning about yourself?</option><option>What would you like to let go of tonight?</option><option>What is one thing you appreciate right now?</option></select></label></div><div class="journal-tools"><label class="btn soft media-label">📷 Add photo<input type="file" id="journalPhoto" accept="image/*" capture="environment" multiple hidden></label><button type="button" class="btn soft" id="openJournalGallery">▧ Upload from gallery</button><input type="file" id="journalGallery" accept="image/*,video/*" multiple hidden><button type="button" class="btn soft" id="journalRecordToggle">🎙 Start recording</button><button type="button" class="btn soft" id="journalLocationBtn">📍 Add location</button></div><p id="journalGalleryStatus" class="gallery-status" role="status"></p><div id="journalGalleryPreview" class="journal-media-preview"></div><div id="journalMediaPreview" class="journal-media-preview"></div><p id="journalRecordStatus" class="muted" aria-live="polite"></p><p id="journalLocationText" class="muted"></p><button id="saveJournal" class="btn primary">Save journal entry</button><div id="journalList" class="entry-list"></div></article></section>
+    <section id="journal" class="view"><div class="page-title"><p class="eyebrow">MAKE SPACE FOR YOURSELF</p><h1>Your journal</h1><p class="lead">Words, photos, sounds, and little details from your day.</p></div><article class="panel journal-compose"><label>Entry title<input id="journalTitle" placeholder="A small moment…"></label><label>Your thoughts<textarea id="journalBody" rows="7" placeholder="Start wherever you are."></textarea></label><div class="form-grid"><label>How are you feeling?<select id="journalMood"><option value="">Choose a mood (optional)</option><option>Very pleasant</option><option>Pleasant</option><option>Slightly pleasant</option><option>Neutral</option><option>Slightly unpleasant</option><option>Unpleasant</option><option>Very unpleasant</option><option>Grateful</option><option>Calm</option><option>Anxious</option><option>Overwhelmed</option><option>Excited</option><option>Tired</option></select></label><label>Journal prompt<select id="journalPrompt"><option value="">Choose a prompt</option><option>What was a moment today you want to remember?</option><option>What affected your state of mind today?</option><option>What did you need today, and did you get it?</option><option>What made you smile, even a little?</option><option>What are you learning about yourself?</option><option>What would you like to let go of tonight?</option><option>What is one thing you appreciate right now?</option></select></label></div><div class="journal-tools" role="group" aria-label="Journal attachments"><label class="btn soft media-label">📷 Add photo<input type="file" id="journalPhoto" accept="image/*" capture="environment" multiple></label><button type="button" class="btn soft" id="openJournalGallery">▧ Upload from gallery</button><input type="file" id="journalGallery" accept="image/*,video/*" multiple hidden><button type="button" class="btn soft" id="journalRecordToggle">🎙 Start recording</button><button type="button" class="btn soft" id="journalLocationBtn">📍 Add location</button></div><p id="journalGalleryStatus" class="gallery-status" role="status"></p><div id="journalGalleryPreview" class="journal-media-preview"></div><div id="journalMediaPreview" class="journal-media-preview"></div><p id="journalRecordStatus" class="muted" aria-live="polite"></p><p id="journalLocationText" class="muted"></p><button id="saveJournal" class="btn primary">Save journal entry</button><div id="journalList" class="entry-list"></div></article></section>
     <section id="selfcare" class="view"><div class="page-title"><p class="eyebrow">A SOFTER KIND OF PRODUCTIVITY</p><h1>Your comfort corner</h1><p class="lead">Choose one gentle thing. That is enough.</p></div><div class="feature-grid"><article class="feature-card"><span class="feature-icon pink">♡</span><span class="feature-title">Take a breath</span><span class="feature-copy">Relax your shoulders, breathe gently, and give yourself a moment.</span></article><article class="feature-card"><span class="feature-icon blue">☼</span><span class="feature-title">Get a little light</span><span class="feature-copy">If you can, step outside or sit near a window for a few minutes.</span></article><article class="feature-card"><span class="feature-icon peach">☕</span><span class="feature-title">Comfort ritual</span><span class="feature-copy">Make a drink, stretch, listen to a song, or rest.</span></article><article class="feature-card"><span class="feature-icon lilac">✎</span><span class="feature-title">Let it out</span><span class="feature-copy">Write one honest sentence about how you're feeling.</span><button class="text-btn" data-goto="journal">Open journal ↗</button></article></div></section>
     <section id="planner" class="view"><div class="page-title"><p class="eyebrow">A LITTLE STRUCTURE</p><h1>Today's planner</h1><p class="lead">Leave some space for the unexpected, too.</p></div><article class="panel"><div class="form-grid"><label>Add a task<input id="plannerTask" placeholder="What would you like to do?"></label><label>When<select id="plannerWhen"><option>Anytime</option><option>Morning</option><option>Afternoon</option><option>Evening</option></select></label></div><button id="addPlannerTask" class="btn primary">Add task</button><div id="plannerList" class="entry-list"></div></article></section>
     <section id="goals" class="view"><div class="page-title"><p class="eyebrow">DREAM A LITTLE</p><h1>Dreams & goals</h1><p class="lead">Big dreams are made of small, kind steps.</p></div><article class="panel"><div class="form-grid"><label>A dream or goal<input id="goalText" placeholder="Something you want for yourself"></label><label>First little step<input id="goalStep" placeholder="One thing you can do"></label></div><button id="addGoal" class="btn primary">Save a goal</button><div id="goalList" class="entry-list"></div></article></section>
@@ -460,7 +507,7 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <dialog id="journalStreakDialog" aria-labelledby="journalStreakTitle">
   <header>
-    <h2 id="journalStreakTitle">Journal insights</h2>
+    <h2 id="journalStreakTitle">Journal Streak</h2>
     <form method="dialog"><button class="btn soft" autofocus>Close</button></form>
   </header>
   <p class="muted" id="journalStreakEncouragement"></p>
@@ -532,13 +579,15 @@
     const monday = today - (weekday + 6) % 7;
     const week = Array.from({length: 7}, (_, index) => {
       const day = monday + index;
-      return { name: weekFormat.format(day * millisecondsPerDay), done: days.has(day) };
+      return { name: weekFormat.format(day * millisecondsPerDay), done: days.has(day), current: day === today };
     });
     for (const view of weekViews) {
-      view.replaceChildren(...week.map(({name, done}) => {
+      view.replaceChildren(...week.map(({name, done, current}) => {
         const marker = document.createElement('span');
         marker.textContent = name.slice(0, 2);
         marker.classList.toggle('journal-day-done', done);
+        marker.classList.toggle('journal-day-today', current);
+        if (current) marker.setAttribute('aria-current', 'date');
         marker.setAttribute('aria-label', name + (done ? ', entry saved' : ', no entry'));
         return marker;
       }));
