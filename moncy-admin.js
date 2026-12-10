@@ -1,0 +1,259 @@
+(() => {
+  const endpoint="https://wyexkukpmkxoyzudawqz.supabase.co/functions/v1/moncy-reminders";
+  const sessionKey="moncy-admin-session";
+  const defaults={
+    welcome:"Moncy darling, welcome to your inner universe.",
+    quote:"You only need one honest line to remember how today felt.",
+    motion:"slow",accent:"",
+    order:["quote","health","mind"],hidden:[],paused:[],quietStart:"",quietEnd:"",
+    times:{journal:["21:00"],hydration:["11:00","15:00","19:00"],checkin:["08:00","14:00","21:00"],sleep:["22:00"]}
+  };
+  const labels={quote:"Quote of the day",health:"Health at a glance",mind:"State of mind",insights:"Journal insights",
+    journal:"Journal",hydration:"Hydration",checkin:"State of mind",sleep:"Bedtime",medication:"Medication"};
+  const cardSelectors={quote:"#dailyQuoteCard",health:'[aria-labelledby="homeHealthTitle"]',mind:"#stateOfMind",insights:"#journalStreakBar"};
+  const reminderKinds=["journal","hydration","checkin","sleep","medication"];
+  const nodes=Object.fromEntries(Object.entries(cardSelectors).map(([key,selector])=>[key,document.querySelector(selector)]));
+  const originalQuote=[...document.querySelector('.universe-quote').childNodes].map(node=>node.cloneNode(true));
+  const anchors={};
+  for(const key of defaults.order){
+    if(!nodes[key])continue;
+    anchors[key]=document.createComment("Home card position");
+    nodes[key].before(anchors[key]);
+  }
+  const storage={read(){try{return sessionStorage.getItem(sessionKey)||""}catch{return ""}},
+    write(token){try{if(token)sessionStorage.setItem(sessionKey,token);else sessionStorage.removeItem(sessionKey);}catch{}}};
+  let token=storage.read(),snapshot=null,busy=false,setupNeeded=false;
+  const el=id=>document.getElementById(id);
+  const dialog=el("moncyAdmin");
+  const status=el("adminStatus");
+
+  const request=async(action,data={})=>{
+    const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({action,session:token,...data}),signal:AbortSignal.timeout(12000)});
+    const result=await response.json();
+    if(!response.ok){
+      const error=new Error(result.error||"Admin service unavailable.");
+      error.status=response.status;
+      throw error;
+    }
+    return result;
+  };
+  function config(input={}){
+    return {...defaults,...input,times:{...defaults.times,...input.times}};
+  }
+  function apply(input){
+    const value=config(input),launch=el("authView"),message=launch.querySelector(".universe-loading p"),quote=launch.querySelector(".universe-quote");
+    message.textContent=value.welcome||defaults.welcome;
+    if(value.quote)quote.textContent=value.quote;
+    else quote.replaceChildren(...originalQuote.map(node=>node.cloneNode(true)));
+    launch.dataset.adminMotion=value.motion;
+    if(value.accent)launch.style.setProperty("--admin-launch-accent",value.accent);
+    else launch.style.removeProperty("--admin-launch-accent");
+    const ordered=defaults.order.map(key=>anchors[key]);
+    value.order.forEach((key,index)=>{
+      if(nodes[key]&&ordered[index])ordered[index].after(nodes[key]);
+    });
+    for(const [key,node] of Object.entries(nodes))if(node)node.classList.toggle("admin-card-hidden",value.hidden.includes(key));
+  }
+  request("site-config").then(value=>apply(value.published)).catch(()=>{});
+
+  function row(tag,text,className){
+    const element=document.createElement(tag);
+    if(text)element.textContent=text;
+    if(className)element.className=className;
+    return element;
+  }
+  function button(text,task){
+    const element=row("button",text,"btn soft small");
+    element.type="button";
+    element.addEventListener("click",()=>void run(task,element));
+    return element;
+  }
+  function signOut(){
+    token="";snapshot=null;storage.write("");
+    el("adminWorkspace").hidden=true;el("adminLogin").hidden=false;
+  }
+  async function run(task,control){
+    if(busy)return;
+    busy=true;
+    if(control)control.disabled=true;
+    status.textContent="";
+    try{await task();}
+    catch(error){
+      if(error.status===401&&token)signOut();
+      status.textContent=error.message;
+    }finally{
+      if(control)control.disabled=false;
+      busy=false;
+    }
+  }
+
+  function renderOrder(order){
+    const target=el("adminOrder");
+    target.replaceChildren(...order.map((key,index)=>{
+      const item=row("li",null,"admin-list-row");
+      item.dataset.key=key;
+      item.append(row("span",labels[key]));
+      for(const [label,offset] of [["Up",-1],["Down",1]]){
+        const move=button(label,()=>{
+          const next=[...target.children].map(child=>child.dataset.key);
+          const position=next.indexOf(key),swap=position+offset;
+          if(swap<0||swap>=next.length)return;
+          [next[position],next[swap]]=[next[swap],next[position]];
+          renderOrder(next);paintPreview();
+        });
+        move.disabled=index+offset<0||index+offset>=order.length;
+        move.setAttribute("aria-label","Move "+labels[key]+" "+label.toLowerCase());
+        item.append(move);
+      }
+      return item;
+    }));
+  }
+  const form=el("adminConfiguration");
+  const choice=(group,key)=>form.querySelector('[name="'+group+'"][value="'+key+'"]');
+  for(const key of Object.keys(cardSelectors)){
+    const label=row("label",null,"admin-check");
+    const check=row("input");check.type="checkbox";check.name="hidden";check.value=key;
+    label.append(check,document.createTextNode(labels[key]));el("adminHidden").append(label);
+  }
+  for(const key of reminderKinds){
+    const label=row("label",null,"admin-check");
+    const check=row("input");check.type="checkbox";check.name="paused";check.value=key;
+    label.append(check,document.createTextNode(labels[key]));el("adminPaused").append(label);
+    if(key==="medication")continue;
+    const times=row("label",labels[key]);const field=row("input");
+    field.name="times-"+key;field.placeholder="HH:MM, HH:MM";field.maxLength=40;times.append(field);el("adminTimes").append(times);
+  }
+  const field=name=>form.elements.namedItem(name);
+  function writeForm(input){
+    const draft=config(input);
+    for(const key of ["welcome","quote","accent","motion","quietStart","quietEnd"])field(key).value=draft[key];
+    Object.keys(cardSelectors).forEach(key=>choice("hidden",key).checked=draft.hidden.includes(key));
+    reminderKinds.forEach(key=>choice("paused",key).checked=draft.paused.includes(key));
+    Object.keys(defaults.times).forEach(key=>field("times-"+key).value=draft.times[key].join(", "));
+    renderOrder(draft.order);paintPreview();
+  }
+  function readForm(){
+    const input={times:{},hidden:Object.keys(cardSelectors).filter(key=>choice("hidden",key).checked),
+      paused:reminderKinds.filter(key=>choice("paused",key).checked),order:[...el("adminOrder").children].map(item=>item.dataset.key)};
+    for(const key of ["welcome","quote","accent","motion","quietStart","quietEnd"])input[key]=field(key).value.trim();
+    for(const key of Object.keys(defaults.times)){
+      input.times[key]=field("times-"+key).value.split(",").map(value=>value.trim()).filter(Boolean);
+      if(input.times[key].length>6||input.times[key].some(value=>!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)))
+        throw new Error("Enter "+labels[key]+" times as HH:MM, separated by commas (up to six).");
+    }
+    if(Boolean(input.quietStart)!==Boolean(input.quietEnd))throw new Error("Set both quiet hours fields or clear both.");
+    if(input.accent&&!/^#[0-9a-f]{6}$/i.test(input.accent))throw new Error("Enter a color like #51142d, or leave it empty.");
+    return input;
+  }
+  function paintPreview(){
+    let draft;
+    try{draft=config(readForm());}catch{return;}
+    const preview=el("adminPreview");
+    preview.dataset.theme=el("adminPreviewTheme").value;
+    preview.dataset.motion=draft.motion;
+    preview.style.setProperty("--preview-accent",draft.accent||(preview.dataset.theme==="space"?"#283366":"#51142d"));
+    preview.querySelector("[data-preview-welcome]").textContent=draft.welcome||defaults.welcome;
+    preview.querySelector("[data-preview-quote]").textContent=draft.quote||defaults.quote;
+    preview.querySelector("[data-preview-layout]").replaceChildren(...["insights",...draft.order].filter(key=>!draft.hidden.includes(key)).map(key=>row("li",labels[key])));
+  }
+  form.addEventListener("input",paintPreview);
+  el("adminPreviewTheme").addEventListener("change",paintPreview);
+  el("adminReplay").addEventListener("click",()=>{
+    const moon=el("adminPreview").querySelector(".admin-preview-moon");
+    moon.getAnimations().forEach(animation=>{animation.cancel();animation.play();});
+  });
+
+  function devices(list){
+    const target=el("adminDevices");
+    if(!list.length){target.replaceChildren(row("p","No enabled or registered devices yet.","muted"));return;}
+    target.replaceChildren(...list.map(device=>{
+      const item=row("div",null,"admin-device");
+      const name=row("input");name.value=device.display_name||"";name.placeholder="Device "+device.id;name.maxLength=60;
+      name.setAttribute("aria-label","Name for device "+device.id);
+      const title=row("strong",device.display_name||"Device "+device.id);
+      item.append(title,row("p",(device.enabled?"Enabled":"Paused")+" · "+device.timezone+" · "+device.slots.length+" reminder times","muted"),name);
+      item.append(button("Save name",async()=>{await request("admin-device",{id:device.id,name:name.value});await load(false);status.textContent="Device name saved.";}),
+        button(device.enabled?"Pause device":"Resume device",async()=>{
+          await request("admin-device",{id:device.id,enabled:!device.enabled});await load(false);status.textContent="Device updated.";
+        }));
+      if(device.enabled)item.append(button("Send test",()=>sendTest(device.id)));
+      return item;
+    }));
+  }
+  async function sendTest(id){
+    const result=await request("admin-test",{id});
+    const names=new Map(snapshot.devices.map(device=>[device.id,device.display_name||"Device "+device.id]));
+    el("adminTestResults").replaceChildren(...result.results.map(item=>row("li",names.get(item.id)+": "+(item.accepted?"Accepted by push service":"Push service did not accept"))));
+    status.textContent=result.results.length?"Check the target device’s notification tray to confirm delivery.":"No enabled devices matched.";
+  }
+  async function load(fill=true){
+    snapshot=await request("admin-load");
+    el("adminLogin").hidden=true;el("adminWorkspace").hidden=false;
+    el("adminIdentity").textContent="Signed in as "+snapshot.username+" · Live revision "+snapshot.revision;
+    if(fill)writeForm(snapshot.draft);
+    devices(snapshot.devices);
+    el("adminHistory").replaceChildren(...snapshot.revisions.map(revision=>{
+      const item=row("li",null,"admin-list-row");
+      item.append(row("span","Revision "+revision.revision+" · "+new Date(revision.created_at).toLocaleString()));
+      if(revision.revision!==snapshot.revision)item.append(button("Restore",async()=>{
+        if(!window.confirm("Publish revision "+revision.revision+" again?"))return;
+        const result=await request("admin-restore",{revision:snapshot.revision,restore:revision.revision});
+        apply(result.published);await load();status.textContent="Revision restored and published.";
+      }));
+      return item;
+    }));
+    el("adminActivity").replaceChildren(...snapshot.activity.map(item=>row("li",item.action+" · "+new Date(item.created_at).toLocaleString())));
+  }
+  async function showLogin(){
+    el("adminWorkspace").hidden=true;el("adminLogin").hidden=false;
+    const result=await request("admin-status");
+    setupNeeded=result.setupNeeded;
+    el("adminSetupField").hidden=!setupNeeded;el("adminSetupCode").required=setupNeeded;
+    el("adminLoginPassword").autocomplete=setupNeeded?"new-password":"current-password";
+    el("adminSignIn").textContent=setupNeeded?"Create admin account":"Sign in";
+  }
+  el("openMoncyAdmin").addEventListener("click",()=>{
+    dialog.showModal();
+    void run(async()=>{
+      if(token){
+        try{await load();return;}catch(error){if(error.status!==401)throw error;signOut();}
+      }
+      await showLogin();
+    });
+  });
+  el("adminLogin").addEventListener("submit",event=>{
+    event.preventDefault();void run(async()=>{
+      const password=el("adminLoginPassword");
+      const setup=el("adminSetupCode");
+      const credentials={username:el("adminUsername").value,password:password.value,setup:setup.value.trim().toLowerCase()};
+      password.value="";setup.value="";
+      const result=await request(setupNeeded?"admin-setup":"admin-login",credentials);
+      token=result.token;storage.write(token);
+      await load();
+    },el("adminSignIn"));
+  });
+  el("adminSignOut").addEventListener("click",()=>void run(async()=>{await request("admin-logout");signOut();await showLogin();}));
+  el("adminTestAll").addEventListener("click",()=>void run(()=>sendTest(null),el("adminTestAll")));
+  el("adminSaveDraft").addEventListener("click",()=>void run(async()=>{
+    await request("admin-draft",{revision:snapshot.revision,config:readForm()});
+    await load(false);status.textContent="Draft saved.";
+  },el("adminSaveDraft")));
+  form.addEventListener("submit",event=>{
+    event.preventDefault();void run(async()=>{
+      const draft=readForm();
+      if(!window.confirm("Publish these settings to the live site?"))return;
+      const result=await request("admin-publish",{revision:snapshot.revision,config:draft});
+      apply(result.published);await load();status.textContent="Published revision "+snapshot.revision+".";
+    },el("adminPublish"));
+  });
+  el("adminAccount").addEventListener("submit",event=>{
+    event.preventDefault();void run(async()=>{
+      const password=el("adminCurrentPassword"),next=el("adminNewPassword"),action=event.submitter?.value;
+      const payload={password:password.value,newPassword:next.value};
+      password.value="";next.value="";
+      await request(action==="revoke"?"admin-signout-all":"admin-password",payload);
+      signOut();await showLogin();status.textContent="Admin sessions signed out. Sign in again.";
+    },event.submitter);
+  });
+})();

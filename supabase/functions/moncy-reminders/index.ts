@@ -1,3 +1,4 @@
+import { adminAction } from "./admin.ts";
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
@@ -60,7 +61,7 @@ async function push(config: any, subscription: any, view: string, tag: string, t
   return response.status;
 }
 
-async function dispatchDevice(config: any, device: any, current: Date) {
+async function dispatchDevice(config: any, device: any, current: Date, settings: any) {
   const format = new Intl.DateTimeFormat("en-CA", {
     timeZone: device.timezone, year: "numeric", month: "2-digit", day: "2-digit",
     hour: "2-digit", minute: "2-digit", hourCycle: "h23"
@@ -71,7 +72,16 @@ async function dispatchDevice(config: any, device: any, current: Date) {
     const parts = Object.fromEntries(format.formatToParts(new Date(current.getTime()-offset*60000)).map(part=>[part.type,part.value]));
     const day = parts.year+"-"+parts.month+"-"+parts.day;
     const time = parts.hour+":"+parts.minute;
-    for (const slot of (device.slots as Slot[]).filter(entry => entry.time === time)) {
+    const quietStart=settings.quietStart||"",quietEnd=settings.quietEnd||"";
+    const quiet=quietStart&&quietEnd&&quietStart!==quietEnd&&
+      (quietStart<quietEnd?(time>=quietStart&&time<quietEnd):(time>=quietStart||time<quietEnd));
+    if(quiet)continue;
+    const enabledSlots=device.slots as Slot[];
+    const activeKinds=[...new Set(enabledSlots.map(slot=>slot.kind))];
+    const slots=activeKinds.flatMap(kind=>Array.isArray(settings.times?.[kind])
+      ? settings.times[kind].map((time:string)=>({kind,time}))
+      : enabledSlots.filter(slot=>slot.kind===kind));
+    for (const slot of slots.filter(entry => entry.time === time && !settings.paused?.includes(entry.kind))) {
       const key = {day,time_slot:time,reminder_kind:slot.kind,device_id:device.id};
       const claim = await api.from("moncy_push_delivery").insert(key);
       if (claim.error) continue;
@@ -93,7 +103,9 @@ async function dispatch(config: any) {
   if (error) return reply({error:"Device lookup failed."},503);
   const current = new Date();
   await api.from("moncy_push_delivery").delete().lt("day",new Date(current.getTime()-7*86400000).toISOString().slice(0,10));
-  const outcomes = await Promise.allSettled(devices.map(device => dispatchDevice(config,device,current)));
+  const result=await api.from("moncy_site_settings").select("published").eq("id",1).single();
+  if(result.error)return reply({error:"Published reminder settings unavailable."},503);
+  const outcomes = await Promise.allSettled(devices.map(device => dispatchDevice(config,device,current,result.data.published)));
   let sent = 0, expired = 0, failed = 0;
   for (const outcome of outcomes) {
     if (outcome.status === "rejected") failed++;
@@ -127,6 +139,8 @@ Deno.serve(async request => {
     let body;
     try { body=JSON.parse(new TextDecoder().decode(bytes.subarray(0,length))); }
     catch { return reply({error:"Invalid request."},400); }
+    if(body?.action==="site-config"||typeof body?.action==="string"&&body.action.startsWith("admin-"))
+      return await adminAction(body,api,reply,subscription=>push(config,subscription,"settings","push-test",true));
     if (!/^[a-f0-9]{64}$/.test(body?.token || "")) return reply({error:"Invalid device key."},400);
     const token_hash = await digest(body.token);
     if (body.action === "enable") {
@@ -159,24 +173,14 @@ Deno.serve(async request => {
       return error ? reply({error:"Could not update reminder times."},503) : reply({enabled:true});
     }
     if (body.action === "test" && device.enabled) {
-      const now = new Date();
-      const claimed = await api.from("moncy_push_config").update({last_broadcast_test_at:now.toISOString()})
-        .eq("id",1).lt("last_broadcast_test_at",new Date(now.getTime()-60000).toISOString())
+      const now=new Date();
+      const claimed=await api.from("moncy_push_device").update({last_test_at:now.toISOString()})
+        .eq("token_hash",token_hash).eq("enabled",true).lt("last_test_at",new Date(now.getTime()-30000).toISOString())
         .select("id").maybeSingle();
-      if (claimed.error) return reply({error:"Could not start background test."},503);
-      if (!claimed.data) return reply({error:"Wait one minute before sending another test to all devices."},429);
-      const {data:targets,error:targetError} = await api.from("moncy_push_device")
-        .select("token_hash,subscription").eq("enabled",true);
-      if (targetError) return reply({error:"Could not look up enabled devices."},503);
-      const outcomes = await Promise.allSettled(targets.map(async target => {
-        const status = await push(config,target.subscription,"settings","push-test",true);
-        if (status === 404 || status === 410) {
-          await api.from("moncy_push_device").update({enabled:false}).eq("token_hash",target.token_hash);
-        }
-        return status >= 200 && status < 300;
-      }));
-      const accepted = outcomes.filter(outcome => outcome.status === "fulfilled" && outcome.value).length;
-      return reply({sent:accepted>0,accepted,total:targets.length});
+      if(claimed.error)return reply({error:"Could not start background test."},503);
+      if(!claimed.data)return reply({error:"Wait 30 seconds before sending another test."},429);
+      const status=await push(config,device.subscription,"settings","push-test",true);
+      return status>=200&&status<300?reply({sent:true}):reply({error:"The device push service did not accept the test."},502);
     }
     return reply({error:"Background reminders are disabled."},409);
   } catch {

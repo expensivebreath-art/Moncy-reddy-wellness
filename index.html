@@ -134,7 +134,7 @@
     text-align: center;
     isolation: isolate;
     color: var(--universe-ink);
-    background: radial-gradient(ellipse at 50% 25%, #51142d 0%, transparent 50%),
+    background: radial-gradient(ellipse at 50% 25%, var(--admin-launch-accent, #51142d) 0%, transparent 50%),
       linear-gradient(155deg, #310b1d, #150910 58%, #050407);
   }
   .universe-brand {
@@ -242,6 +242,42 @@
     }
   }
 </style>
+<style>
+  .admin-card-hidden { display: none !important; }
+  #authView[data-admin-motion="still"] .universe-moon { animation: none; }
+  #authView[data-admin-motion="subtle"] .universe-moon { animation-duration: 1.4s; }
+  #moncyAdmin { width: min(46rem, calc(100% - 1rem)); max-height: 90dvh; overflow: auto; padding: clamp(.85rem, 4vw, 1.5rem); border: 1px solid var(--line); border-radius: 1.25rem; background: var(--paper); color: var(--ink); }
+  #moncyAdmin::backdrop { background: #100911b5; }
+  #moncyAdmin [hidden] { display: none !important; }
+  #moncyAdmin header, .admin-heading, .admin-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .55rem; }
+  #moncyAdmin .admin-status { position: sticky; top: -.85rem; z-index: 1; margin: .45rem 0; padding: .3rem .2rem; background: var(--paper); overflow-wrap: anywhere; }
+  #moncyAdmin .admin-status:empty { display: none; }
+  #moncyAdmin details { border: 1px solid var(--line); border-radius: .85rem; padding: .65rem .75rem; margin: .65rem 0; }
+  #moncyAdmin summary { cursor: pointer; font-weight: 700; padding: .25rem 0; }
+  #moncyAdmin fieldset { min-width: 0; border: 1px solid var(--line); border-radius: .55rem; margin-top: .65rem; }
+  #moncyAdmin .admin-fields { display: grid; gap: .6rem; margin: .65rem 0; }
+  #moncyAdmin .admin-fields label { display: grid; gap: .22rem; min-width: 0; }
+  #moncyAdmin input:not([type="checkbox"]), #moncyAdmin select, #moncyAdmin textarea {
+    min-width: 0; max-width: 100%; padding: .45rem; border: 1px solid var(--line); border-radius: .45rem; background: var(--paper); color: var(--ink); font: inherit;
+  }
+  #moncyAdmin .admin-two { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #moncyAdmin .admin-checks { display: flex; flex-wrap: wrap; gap: .35rem .9rem; }
+  #moncyAdmin .admin-check { display: inline-flex; align-items: center; gap: .3rem; }
+  #moncyAdmin .admin-list-row, #moncyAdmin .admin-device { display: flex; align-items:center; gap:.35rem; flex-wrap:wrap; margin:.4rem 0; }
+  #moncyAdmin .admin-device { border-top:1px solid var(--line); padding:.6rem 0; }
+  #moncyAdmin .admin-device strong, #moncyAdmin .admin-device p { width:100%; margin:0; }
+  #moncyAdmin .admin-list-row span { margin-inline-end:auto; }
+  #moncyAdmin ol,#moncyAdmin ul { padding-inline-start: 1rem; }
+  #moncyAdmin .admin-phone { max-width: 20rem; margin:.7rem auto; border:1px solid #945674; border-radius:1rem; overflow:hidden; background:#190c1a; color:#f7dae4; }
+  #moncyAdmin .admin-phone[data-theme="space"] { background:#080f21; color:#e2e9ff; border-color:#465982; }
+  #moncyAdmin .admin-preview-launch { padding:.85rem .65rem; text-align:center; background:radial-gradient(ellipse at 50% 30%,var(--preview-accent),transparent 70%); }
+  #moncyAdmin .admin-preview-moon { width:3.1rem; height:3.1rem; margin:.55rem auto; border-radius:50%; background:radial-gradient(circle at 35% 30%,#f8e1df,#b5839f 78%); animation:universe-moonrise 4.5s both; }
+  #moncyAdmin [data-motion="subtle"] .admin-preview-moon { animation-duration:1.4s; }
+  #moncyAdmin [data-motion="still"] .admin-preview-moon { animation:none; }
+  #moncyAdmin .admin-preview-home { padding:.65rem .9rem; }
+  #moncyAdmin .admin-preview-home ul { margin:.4rem 0; }
+  @media(prefers-reduced-motion:reduce){#moncyAdmin .admin-preview-moon{animation:none;}}
+</style>
 </head>
 <body>
 <div class="petal petal-a"></div><div class="petal petal-b"></div>
@@ -314,7 +350,7 @@
     <section id="garden" class="view"><div class="page-title"><p class="eyebrow">GROW AT YOUR OWN PACE</p><h1>Your secret garden <span>✿</span></h1><p class="lead">Every kind step helps your little garden grow. No streaks, no pressure.</p></div><article class="panel garden-panel"><div class="garden-scene" id="gardenScene"><span class="garden-sun">☼</span><span class="garden-flower">✿</span><span class="garden-flower flower-two">❀</span><span class="garden-flower flower-three">✿</span><span class="garden-leaf">❧</span></div><div class="panel-head"><div><p class="eyebrow">YOUR GARDEN TODAY</p><h3 id="gardenTitle">A little seed of care</h3><p id="gardenCopy" class="muted">Journal, care for yourself, or complete a small goal to nurture your garden.</p></div><span class="soft-pill" id="gardenCount">0 moments nurtured</span></div><label>What kind thing did you do for yourself today?<input id="gardenMoment" placeholder="Rested, wrote a page, drank some water…"></label><button id="addGardenMoment" class="btn primary">Nurture my garden</button><div id="gardenList" class="entry-list"></div></article></section>
     <section id="comfort" class="view"><div class="page-title"><p class="eyebrow">NO NEED TO FIX EVERYTHING RIGHT NOW</p><h1>Comfort corner <span>♡</span></h1><p class="lead">Choose what feels closest, and take one gentle step.</p></div><article class="panel"><div class="mood-options comfort-moods"><button data-comfort="Anxious">☁️<span>Anxious</span></button><button data-comfort="Sad">🌧️<span>Sad</span></button><button data-comfort="Overwhelmed">🌷<span>Overwhelmed</span></button><button data-comfort="Lonely">🌙<span>Lonely</span></button><button data-comfort="Exhausted">🫧<span>Exhausted</span></button></div><div id="comfortSuggestion" class="prediction-box">You don't need to explain everything. Choose a feeling to find a small, kind next step.</div><label>Anything you want to let out?<textarea id="comfortNote" rows="4" placeholder="You can write freely here…"></textarea></label><button id="saveComfortNote" class="btn primary">Save to shared space</button><div id="comfortList" class="entry-list"></div><p class="small-note">This is a self-reflection tool, not a mental-health diagnosis or emergency service.</p></article></section>
     <section id="museum" class="view"><div class="page-title"><p class="eyebrow">LITTLE THINGS WORTH KEEPING</p><h1>Little things museum <span>♡</span></h1><p class="lead">Keep a small collection of moments you don't want to lose.</p></div><article class="panel"><div class="form-grid"><label>Memory title<input id="memoryTitle" placeholder="The loveliest little moment"></label><label>Date<input id="memoryDate" type="date"></label></div><label>Song, photo link, or keepsake link (optional)<input id="memoryLink" type="url" placeholder="https://…"></label><label>Why it matters<textarea id="memoryNote" rows="3" placeholder="A few words to remember it by…"></textarea></label><button id="saveMemory" class="btn primary">Keep this memory</button><div id="memoryList" class="entry-list"></div><p class="small-note">Links are stored as text; this website does not upload image files yet.</p></article></section>
-      <section id="settings" class="view"><div class="page-title"><p class="eyebrow">MAKE THIS SPACE YOURS</p><h1>Settings <span>♡</span></h1><p class="lead">Small details to make your wellness space feel like you.</p></div><article class="panel settings-panel"><div class="settings-brand-row"><img class="site-brand-logo" src="assets/moncy-wellness-logo.svg" alt="Moncy Reddy Wellness logo"><div><h2>Moncy Reddy Wellness</h2><p class="muted">A healthier mind · A brighter tomorrow</p></div></div><div class="setting-row"><div><strong>Custom cursor</strong><p class="muted">Choose a pointer style for your laptop or desktop. You can turn it off anytime.</p></div><label class="toggle-control"><input id="cursorToggle" type="checkbox"><span class="toggle-track"></span><span class="sr-only">Enable custom cursor</span></label></div><div class="theme-cursor-settings"><section class="theme-cursor-card space-cursor-card"><h3>✦ Space cursor</h3><p class="muted">Galaxy Glow is automatically applied when Space is active.</p><div class="cursor-picker" role="group" aria-label="Space cursor styles"><button type="button" class="cursor-choice" data-theme-cursor="space" data-cursor-style="galaxy" aria-pressed="true"><img src="assets/cursor-galaxy.svg" alt=""><span>Galaxy Glow</span></button></div></section><section class="theme-cursor-card bloom-cursor-card"><h3>✿ Bloom cursor</h3><p class="muted">Choose a separate pointer for the Bloom theme.</p><div class="cursor-picker" role="group" aria-label="Bloom cursor styles"><button type="button" class="cursor-choice" data-theme-cursor="bloom" data-cursor-style="petal" aria-pressed="true"><img src="assets/cursor-petal.svg" alt=""><span>Cherry Blossom</span></button></div></section></div>
+      <section id="settings" class="view"><div class="page-title"><p class="eyebrow">MAKE THIS SPACE YOURS</p><h1>Settings <span>♡</span></h1><p class="lead">Small details to make your wellness space feel like you.</p><button id="openMoncyAdmin" class="btn soft small" type="button" aria-haspopup="dialog" aria-controls="moncyAdmin">Admin</button></div><article class="panel settings-panel"><div class="settings-brand-row"><img class="site-brand-logo" src="assets/moncy-wellness-logo.svg" alt="Moncy Reddy Wellness logo"><div><h2>Moncy Reddy Wellness</h2><p class="muted">A healthier mind · A brighter tomorrow</p></div></div><div class="setting-row"><div><strong>Custom cursor</strong><p class="muted">Choose a pointer style for your laptop or desktop. You can turn it off anytime.</p></div><label class="toggle-control"><input id="cursorToggle" type="checkbox"><span class="toggle-track"></span><span class="sr-only">Enable custom cursor</span></label></div><div class="theme-cursor-settings"><section class="theme-cursor-card space-cursor-card"><h3>✦ Space cursor</h3><p class="muted">Galaxy Glow is automatically applied when Space is active.</p><div class="cursor-picker" role="group" aria-label="Space cursor styles"><button type="button" class="cursor-choice" data-theme-cursor="space" data-cursor-style="galaxy" aria-pressed="true"><img src="assets/cursor-galaxy.svg" alt=""><span>Galaxy Glow</span></button></div></section><section class="theme-cursor-card bloom-cursor-card"><h3>✿ Bloom cursor</h3><p class="muted">Choose a separate pointer for the Bloom theme.</p><div class="cursor-picker" role="group" aria-label="Bloom cursor styles"><button type="button" class="cursor-choice" data-theme-cursor="bloom" data-cursor-style="petal" aria-pressed="true"><img src="assets/cursor-petal.svg" alt=""><span>Cherry Blossom</span></button></div></section></div>
 <div class="settings-subheading"><h3>Theme fonts</h3><p class="muted">Explore font previews separately for each theme.</p></div>
 <div class="font-theme-tabs" role="group" aria-label="Choose font theme"><button type="button" data-font-theme="bloom" aria-pressed="true">✿ Bloom fonts</button><button type="button" data-font-theme="space" aria-pressed="false">✦ Space fonts</button></div>
 <section class="font-picker-theme" data-font-panel="bloom"><h4>Bloom — choose a font</h4><div class="font-preview-grid">
@@ -420,7 +456,7 @@
     window.setTimeout(() => home.classList.remove('universe-arriving'), 900);
   }, { once: true });
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="records-core.js"></script><script src="activity-log.js"></script><script src="app.js"></script><script src="reminder-plan.js"></script><script src="sanctuary-content.js"></script><script src="extras.js"></script><script src="sanctuary.js"></script><script src="theme-delight.js"></script><script src="enhancements.js?v=4"></script><script src="notifications.js?v=5"></script><script src="records-features.js"></script><script src="classic-updates.js?v=2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="records-core.js"></script><script src="activity-log.js"></script><script src="app.js"></script><script src="reminder-plan.js"></script><script src="sanctuary-content.js"></script><script src="extras.js"></script><script src="sanctuary.js"></script><script src="theme-delight.js"></script><script src="enhancements.js?v=4"></script><script src="notifications.js?v=6"></script><script src="records-features.js"></script><script src="classic-updates.js?v=2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="premium.js"></script>
 <link rel="stylesheet" href="classic-updates.css?v=5"><script>
@@ -553,4 +589,59 @@
   setInterval(render, 60000);
 })();
 </script>
+<dialog id="moncyAdmin" aria-labelledby="moncyAdminTitle">
+  <header><h2 id="moncyAdminTitle">Admin</h2><form method="dialog"><button class="btn soft small" autofocus>Close</button></form></header>
+  <p id="adminStatus" class="muted admin-status" role="status"></p>
+  <form id="adminLogin" class="admin-fields">
+    <label>Username<input id="adminUsername" autocomplete="username" minlength="3" maxlength="32" required></label>
+    <label>Password<input type="password" id="adminLoginPassword" autocomplete="current-password" minlength="12" maxlength="128" required></label>
+    <label id="adminSetupField" hidden>One-time setup code<input type="password" id="adminSetupCode" autocomplete="off" maxlength="32"></label>
+    <button type="submit" class="btn primary" id="adminSignIn">Sign in</button>
+  </form>
+  <div id="adminWorkspace" hidden>
+    <div class="admin-heading"><p id="adminIdentity" class="muted"></p><button id="adminSignOut" class="btn soft small" type="button">Sign out</button></div>
+    <details open><summary>Notifications and devices</summary>
+      <button class="btn soft small" id="adminTestAll" type="button">Send test to all enabled devices</button>
+      <ul id="adminTestResults"></ul><div id="adminDevices"></div>
+    </details>
+    <form id="adminConfiguration">
+      <details open><summary>Appearance and loading</summary>
+        <div class="admin-fields">
+          <label>Loading welcome<input name="welcome" maxlength="120"></label>
+          <label>Journal quote<textarea name="quote" maxlength="240" rows="2"></textarea></label>
+          <label>Loading accent<input name="accent" maxlength="7" placeholder="#51142d"></label>
+          <label>Moonrise animation<select name="motion"><option value="slow">Slow</option><option value="subtle">Subtle</option><option value="still">Still</option></select></label>
+        </div>
+      </details>
+      <details><summary>Home layout</summary>
+        <p class="muted">Reorder these Home cards or hide them from Home.</p><ol id="adminOrder"></ol>
+        <fieldset><legend>Hide on Home</legend><div id="adminHidden" class="admin-checks"></div></fieldset>
+      </details>
+      <details><summary>Background reminder schedule</summary>
+        <p class="muted">Times and quiet hours use each device’s time zone. Each device must already have the category enabled. Medication times follow the saved schedule.</p>
+        <div id="adminTimes" class="admin-fields"></div>
+        <div class="admin-fields admin-two"><label>Quiet hours start<input type="time" name="quietStart"></label><label>Quiet hours end<input type="time" name="quietEnd"></label></div>
+        <fieldset><legend>Pause categories</legend><div id="adminPaused" class="admin-checks"></div></fieldset>
+      </details>
+      <details open><summary>Mobile preview</summary>
+        <div class="admin-actions"><label>Preview theme <select id="adminPreviewTheme"><option value="bloom">Bloom</option><option value="space">Space</option></select></label><button class="btn soft small" type="button" id="adminReplay">Replay moonrise</button></div>
+        <div id="adminPreview" class="admin-phone" data-theme="bloom">
+          <div class="admin-preview-launch"><div class="admin-preview-moon" aria-hidden="true"></div><p data-preview-quote></p><small data-preview-welcome></small></div>
+          <div class="admin-preview-home"><strong>Home cards</strong><ul data-preview-layout></ul></div>
+        </div>
+      </details>
+      <div class="admin-actions"><button type="button" class="btn soft" id="adminSaveDraft">Save draft</button><button type="submit" class="btn primary" id="adminPublish">Publish changes</button></div>
+    </form>
+    <details><summary>Published revisions</summary><ol id="adminHistory"></ol></details>
+    <details><summary>Recent admin activity</summary><ul id="adminActivity"></ul></details>
+    <details><summary>Admin account</summary>
+      <form id="adminAccount" class="admin-fields">
+        <label>Current password<input type="password" id="adminCurrentPassword" autocomplete="current-password" minlength="12" maxlength="128" required></label>
+        <label>New password<input type="password" id="adminNewPassword" autocomplete="new-password" minlength="12" maxlength="128"></label>
+        <div class="admin-actions"><button type="submit" class="btn soft small" value="change">Change password</button><button type="submit" class="btn soft small" value="revoke" formnovalidate>Sign out all sessions</button></div>
+      </form>
+    </details>
+  </div>
+</dialog>
+<script src="moncy-admin.js?v=1"></script>
 </body></html>
