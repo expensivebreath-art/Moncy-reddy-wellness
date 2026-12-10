@@ -60,23 +60,19 @@ async function push(config: any, subscription: any, view: string, tag: string, t
   return response.status;
 }
 
-async function dispatch(config: any) {
-  const {data: device, error} = await api.from("moncy_push_device").select("*").eq("id", 1).maybeSingle();
-  if (error) return reply({error: "Device lookup failed."}, 503);
-  if (!device?.enabled) return reply({sent: 0});
-  const current = new Date();
+async function dispatchDevice(config: any, device: any, current: Date) {
   const format = new Intl.DateTimeFormat("en-CA", {
     timeZone: device.timezone, year: "numeric", month: "2-digit", day: "2-digit",
     hour: "2-digit", minute: "2-digit", hourCycle: "h23"
   });
   let sent = 0;
-  await api.from("moncy_push_delivery").delete().lt("day",new Date(current.getTime()-7*86400000).toISOString().slice(0,10));
+
   for (let offset = 0; offset <= 2; offset++) {
     const parts = Object.fromEntries(format.formatToParts(new Date(current.getTime()-offset*60000)).map(part=>[part.type,part.value]));
     const day = parts.year+"-"+parts.month+"-"+parts.day;
     const time = parts.hour+":"+parts.minute;
     for (const slot of (device.slots as Slot[]).filter(entry => entry.time === time)) {
-      const key = {day,time_slot:time,reminder_kind:slot.kind};
+      const key = {day,time_slot:time,reminder_kind:slot.kind,device_id:device.id};
       const claim = await api.from("moncy_push_delivery").insert(key);
       if (claim.error) continue;
       let status = 0;
@@ -84,12 +80,29 @@ async function dispatch(config: any) {
       catch { /* A subsequent cron run can retry within the short delivery window. */ }
       if (status >= 200 && status < 300) sent++;
       else if (status === 404 || status === 410) {
-        await api.from("moncy_push_device").update({enabled:false}).eq("id",1).eq("token_hash",device.token_hash);
-        return reply({sent,expired:true});
+        await api.from("moncy_push_device").update({enabled:false}).eq("token_hash",device.token_hash);
+        return {sent,expired:true};
       } else await api.from("moncy_push_delivery").delete().match(key);
     }
   }
-  return reply({sent});
+  return {sent,expired:false};
+}
+
+async function dispatch(config: any) {
+  const {data: devices, error} = await api.from("moncy_push_device").select("*").eq("enabled",true);
+  if (error) return reply({error:"Device lookup failed."},503);
+  const current = new Date();
+  await api.from("moncy_push_delivery").delete().lt("day",new Date(current.getTime()-7*86400000).toISOString().slice(0,10));
+  const outcomes = await Promise.allSettled(devices.map(device => dispatchDevice(config,device,current)));
+  let sent = 0, expired = 0, failed = 0;
+  for (const outcome of outcomes) {
+    if (outcome.status === "rejected") failed++;
+    else {
+      sent += outcome.value.sent;
+      expired += Number(outcome.value.expired);
+    }
+  }
+  return reply({sent,expired,failed,devices:devices.length});
 }
 
 Deno.serve(async request => {
@@ -119,29 +132,34 @@ Deno.serve(async request => {
     if (body.action === "enable") {
       const subscription = cleanSubscription(body.subscription), settings = schedule(body);
       if (!subscription || !settings) return reply({error:"This browser’s push subscription could not be registered."},400);
-      const {data: existing, error: lookupError} = await api.from("moncy_push_device").select("token_hash,enabled").eq("id",1).maybeSingle();
+      const {data: existing, error: lookupError} = await api.from("moncy_push_device").select("id").eq("token_hash",token_hash).maybeSingle();
       if (lookupError) return reply({error:"Device lookup failed."},503);
-      if (existing?.token_hash === token_hash) {
-        const {error} = await api.from("moncy_push_device").update({...settings,subscription,enabled:true}).eq("id",1).eq("token_hash",token_hash);
+      if (existing) {
+        const {error} = await api.from("moncy_push_device").update({...settings,subscription,enabled:true}).eq("token_hash",token_hash);
         return error ? reply({error:"Could not update device."},503) : reply({enabled:true});
       }
-      if (existing || !/^[a-f0-9]{32}$/.test(body.code || "") ||
-          await digest(body.code) !== config.pairing_hash) return reply({error:"Pairing code invalid or already in use."},403);
-      const {error} = await api.from("moncy_push_device").insert({id:1,token_hash,subscription,...settings});
-      return error ? reply({error:"Could not pair this device."},409) : reply({enabled:true});
+      if (!/^[a-f0-9]{32}$/.test(body.code || "") ||
+          await digest(body.code) !== config.pairing_hash) return reply({error:"Pairing code invalid."},403);
+      const {error} = await api.from("moncy_push_device").insert({token_hash,subscription,...settings});
+      if (!error) return reply({enabled:true});
+      if (error.code !== "23505") return reply({error:"Could not pair this device."},503);
+      // A valid pairing code can restore the same browser subscription after local data was cleared.
+      const restored = await api.from("moncy_push_device").update({token_hash,subscription,...settings,enabled:true})
+        .eq("subscription->>endpoint",subscription.endpoint).select("id").maybeSingle();
+      return restored.data && !restored.error ? reply({enabled:true}) : reply({error:"Could not pair this device."},409);
     }
     const {data:device,error:lookupError} = await api.from("moncy_push_device").select("subscription,enabled")
-      .eq("id",1).eq("token_hash",token_hash).maybeSingle();
+      .eq("token_hash",token_hash).maybeSingle();
     if (lookupError) return reply({error:"Device lookup failed."},503);
     if (!device) return reply({error:"Device is not paired."},403);
     if (body.action === "disable") {
-      const {error} = await api.from("moncy_push_device").update({enabled:false}).eq("id",1).eq("token_hash",token_hash);
+      const {error} = await api.from("moncy_push_device").update({enabled:false}).eq("token_hash",token_hash);
       return error ? reply({error:"Could not turn off background reminders."},503) : reply({enabled:false});
     }
     if (body.action === "sync" && device.enabled) {
       const settings = schedule(body);
       if (!settings) return reply({error:"Invalid reminder schedule."},400);
-      const {error} = await api.from("moncy_push_device").update(settings).eq("id",1).eq("token_hash",token_hash).eq("enabled",true);
+      const {error} = await api.from("moncy_push_device").update(settings).eq("token_hash",token_hash).eq("enabled",true);
       return error ? reply({error:"Could not update reminder times."},503) : reply({enabled:true});
     }
     if (body.action === "test" && device.enabled) {
