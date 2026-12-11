@@ -78,7 +78,7 @@
     schedule:["Reminder schedule","Set reminder times, quiet hours and paused categories."],
     activity:["Website activity","Review website opens and recent admin actions."],
     revisions:["Revision history","Review published settings and restore an earlier revision."],
-    trash:["Trash Bin","Manage recoverable records when the original wellness integration is enabled."],
+    trash:["Trash Bin","View, restore or permanently remove recoverable records."],
     account:["Account security","Manage your administrator password and active sessions."]
   };
   let adminPage="overview";
@@ -97,16 +97,75 @@
     const main=el("adminMain");if(main)main.scrollTop=0;
     if(key==="trash")showTrashReadiness();
   }
-  function showTrashReadiness(){
-    if(!el("adminTrashStatus"))return;
-    el("adminTrashStatus").textContent="Private storage exists in the original wellness database. Automatic capture and secure admin access are not yet connected.";
-    if(el("adminTrashCount"))el("adminTrashCount").textContent="";
-    el("adminTrashList")?.replaceChildren();
-    if(el("adminTrashPrev"))el("adminTrashPrev").disabled=true;
-    if(el("adminTrashNext"))el("adminTrashNext").disabled=true;
+  const trashEndpoint="https://vteokpkquyqldftepxqs.supabase.co/functions/v1/moncy-wellness-trash";
+  let trashPage=0,trashCategory="",trashSequence=0,trashCount=null;
+  async function trashRequest(action,data={}){
+    const response=await fetch(trashEndpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,session:token,...data}),signal:AbortSignal.timeout(20000)});
+    const result=await response.json();
+    if(!response.ok){const err=new Error(result.error||"Trash service unavailable.");err.status=response.status;throw err;}
+    return result;
   }
-  dialog.querySelectorAll("[data-admin-nav],[data-admin-jump]").forEach(node=>node.addEventListener("click",()=>navigateAdmin(node.dataset.adminNav||node.dataset.adminJump)));
-  el("adminTrashRefresh")?.addEventListener("click",showTrashReadiness);
+  function clearTrashDetails(){const detail=el("adminTrashDetail");if(detail){detail.hidden=true;detail.replaceChildren();}}
+  function setTrashCount(count){trashCount=count;const kpi=el("adminKpiTrash");if(kpi)kpi.textContent=count===null?"—":String(count);}
+  function trashButton(label,fn,destructive=false){
+    const b=row("button",label,"btn soft small"+(destructive?" admin-trash-danger":""));b.type="button";
+    b.addEventListener("click",()=>void run(fn,b));return b;
+  }
+  async function loadTrash(page=0,{countOnly=false}={}){
+    if(!token||!el("adminTrashStatus"))return;
+    const requestToken=token,seq=++trashSequence;
+    const message=el("adminTrashStatus"),list=el("adminTrashList"),prev=el("adminTrashPrev"),next=el("adminTrashNext");
+    if(!countOnly){clearTrashDetails();message.textContent="Loading deleted records…";list.replaceChildren();prev.disabled=next.disabled=true;}
+    try{
+      const result=await trashRequest("list",{page,category:countOnly?"":trashCategory});
+      if(token!==requestToken||seq!==trashSequence)return;
+      if(!trashCategory||countOnly)setTrashCount(result.count);
+      if(countOnly)return;
+      if(page>0&&!result.items.length){return loadTrash(page-1);}
+      trashPage=result.page;
+      const filter=el("adminTrashCategory");
+      if(filter&&result.categories){filter.replaceChildren(new Option("All categories",""),...Object.entries(result.categories).map(([key,label])=>new Option(label,key)));filter.value=trashCategory;}
+      el("adminTrashCount").textContent=" · "+result.count;
+      message.textContent=result.count?("Showing "+(result.page*result.size+1)+"–"+Math.min(result.count,(result.page+1)*result.size)+" of "+result.count+" records"):"No archived records in this category.";
+      prev.disabled=result.page===0;next.disabled=(result.page+1)*result.size>=result.count;
+      for(const item of result.items){
+        const li=row("li",null,"admin-trash-card"),heading=row("div",null,"admin-trash-heading"),info=row("div",null,"admin-trash-info");
+        info.append(row("small",item.category,"admin-eyebrow"),row("strong",item.title),row("p","Removed "+new Date(item.deletedAt).toLocaleString(),"muted"));
+        heading.append(info);li.append(heading);
+        const actions=row("div",null,"admin-actions");
+        actions.append(trashButton("View",async()=>{
+          const value=await trashRequest("view",{id:item.id});
+          if(token!==requestToken||adminPage!=="trash")return;
+          const detail=el("adminTrashDetail");if(!detail)return;
+          detail.replaceChildren(row("h4",item.category+" · "+item.title),row("p","Removed "+new Date(item.deletedAt).toLocaleString(),"muted"));
+          const pre=row("pre",typeof value.record==="string"?value.record:JSON.stringify(value.record,null,2),"admin-trash-payload");
+          const close=row("button","Close details","btn soft small");close.type="button";close.onclick=clearTrashDetails;
+          detail.append(pre,close);detail.hidden=false;detail.scrollIntoView({block:"nearest"});
+        }),trashButton("Restore",async()=>{
+          if(!confirm("Restore this archived record to its original section?"))return;
+          await trashRequest("restore",{id:item.id});
+          await loadTrash(trashPage);status.textContent="Record restored.";
+        }),trashButton("Delete forever",async()=>{
+          if(!confirm("Permanently delete this archived record? It cannot be restored from the Trash Bin. Separate media files or backups may still exist."))return;
+          await trashRequest("purge",{id:item.id,confirm:true});
+          await loadTrash(trashPage);status.textContent="Archived record permanently removed.";
+        },true));
+        li.append(actions);list.append(li);
+      }
+    }catch(error){
+      if(token!==requestToken||seq!==trashSequence)return;
+      if(error.status===401){signOut();status.textContent=error.message;return;}
+      if(!countOnly)message.textContent=error.message||"Trash service unavailable.";
+      setTrashCount(null);
+    }
+  }
+  function showTrashReadiness(){void loadTrash(0);}
+  dialog.querySelectorAll("[data-admin-nav],[data-admin-jump]").forEach(node=>node.addEventListener("click",()=>{clearTrashDetails();navigateAdmin(node.dataset.adminNav||node.dataset.adminJump);}));
+  el("adminTrashRefresh")?.addEventListener("click",()=>void loadTrash(trashPage));
+  el("adminTrashPrev")?.addEventListener("click",()=>void loadTrash(Math.max(0,trashPage-1)));
+  el("adminTrashNext")?.addEventListener("click",()=>void loadTrash(trashPage+1));
+  el("adminTrashCategory")?.addEventListener("change",e=>{trashCategory=e.target.value;void loadTrash(0);});
+  dialog.addEventListener("close",()=>{clearTrashDetails();el("adminTrashList")?.replaceChildren();trashSequence++;});
   function paintDashboard(data){
     if(!el("adminKpiOpens"))return;
     const days=Array.isArray(data.websiteOpens)?data.websiteOpens:null;
@@ -114,7 +173,7 @@
     set("adminKpiOpens",days?days.reduce((sum,item)=>sum+Number(item.opens||0),0):"—");
     set("adminKpiDevices",(data.devices||[]).filter(device=>device.enabled).length);
     set("adminKpiRevision",data.revision??"—");
-    set("adminKpiTrash","Pending");
+    set("adminKpiTrash",trashCount===null?"—":trashCount);
     set("adminDashboardUser",data.username||"Administrator");
     set("adminDeviceTotal",(data.devices||[]).length+" registered devices");
     const graph=el("adminOpenChart");
@@ -139,7 +198,7 @@
     }
   }
   function signOut(){
-    token="";snapshot=null;storage.write("");dialog.classList.remove("admin-authenticated");adminPage="overview";
+    token="";snapshot=null;storage.write("");trashSequence++;trashPage=0;trashCategory="";setTrashCount(null);clearTrashDetails();el("adminTrashList")?.replaceChildren();dialog.classList.remove("admin-authenticated");adminPage="overview";
     el("adminWorkspace").hidden=true;el("adminLogin").hidden=false;
   }
   async function run(task,control){
@@ -258,7 +317,7 @@
   }
   async function load(fill=true){
     snapshot=await request("admin-load");
-    el("adminLogin").hidden=true;el("adminWorkspace").hidden=false;dialog.classList.add("admin-authenticated");paintDashboard(snapshot);navigateAdmin(adminPage);
+    el("adminLogin").hidden=true;el("adminWorkspace").hidden=false;dialog.classList.add("admin-authenticated");paintDashboard(snapshot);navigateAdmin(adminPage);if(adminPage!=="trash")void loadTrash(0,{countOnly:true});
     el("adminIdentity").textContent="Signed in as "+snapshot.username+" · Live revision "+snapshot.revision;
     if(fill)writeForm(snapshot.draft);
     devices(snapshot.devices);
