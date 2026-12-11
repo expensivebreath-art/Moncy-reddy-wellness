@@ -783,6 +783,11 @@
     <details open><summary>Website opens · Last 7 days</summary>
       <p id="adminOpenTotal" class="muted"></p><ol id="adminOpenDays" aria-label="Daily website opens"></ol>
     </details>
+    <details id="adminTrashSection" open><summary>Trash Bin <span id="adminTrashCount" class="muted"></span></summary>
+      <p class="muted" id="adminTrashStatus" role="status">Open or refresh to check deleted records.</p>
+      <div class="admin-actions"><button type="button" id="adminTrashRefresh" class="btn soft small">Refresh</button><button type="button" id="adminTrashPrev" class="btn soft small" disabled>Previous</button><button type="button" id="adminTrashNext" class="btn soft small" disabled>Next</button></div>
+      <ul id="adminTrashList" aria-label="Deleted wellness records"></ul>
+    </details>
     <details><summary>Recent admin activity</summary><ul id="adminActivity"></ul></details>
     <details><summary>Admin account</summary>
       <form id="adminAccount" class="admin-fields">
@@ -793,5 +798,5 @@
     </details>
   </div>
 </dialog>
-<script src="moncy-admin.js?v=2"></script>
+<script src="moncy-admin.js?v=trash-20261211-1"></script>
 </body></html>
