@@ -45,18 +45,18 @@ const deleteMessages={
  water:['Water log undone','Your daily hydration total has been adjusted.','drain','Undo this water log?'],
  task:['Task removed','Your planner has been updated.','calendarOut','Remove this task and its reminder from your planner?'],
  goal:['Goal removed','Your goals list has been updated.','starOut','Remove this goal from your list?'],
- memory:['Memory deleted','Your collection has been updated.','photoOut','Permanently delete this saved memory?'],
- letter:['Letter deleted','Your other letters remain unchanged.','letterOut','Permanently delete this letter?'],
+ memory:['Memory deleted','Your collection has been updated.','photoOut','Delete this saved memory?'],
+ letter:['Letter deleted','Your other letters remain unchanged.','letterOut','Delete this letter?'],
  fav:['Favourite removed','Your favourites list has been updated.','heartOut','Remove this favourite?'],
  garden:['Garden moment removed','Your garden has been updated.','flowerOut','Remove this garden moment?'],
- comfort:['Comfort note deleted','Your other notes are still here.','paper','Permanently delete this comfort note?'],
+ comfort:['Comfort note deleted','Your other notes are still here.','paper','Delete this comfort note?'],
  period:['Cycle entry removed','Your cycle history has been updated.','calendarOut','Delete this cycle entry? Estimates may change.'],
  'period-log':['Cycle note removed','Your daily history has been updated.','paper','Delete this daily cycle note?'],
  med:['Medication schedule removed','Your medication list has been updated.','capsule','Remove this medication schedule and its associated logs? This does not change your prescribed treatment.'],
  check:['Check-in removed','Your check-in history has been updated.','ripple','Delete this check-in?'],
  reflection:['Reflection deleted','Your other reflections remain.','paper','Delete this reflection permanently?']
 };
-function deletePrompt(type){return deleteMessages[type]?.[3]||'Delete this entry? This cannot be undone.'}
+function deletePrompt(type){const message=(deleteMessages[type]?.[3]||'Remove this entry?').replace(/permanently\s*/gi,'').replace(/This cannot be undone\./gi,'').trim();return message+(recoveryEnabled()?'\n\nThis saved record may be retained in the private Admin Trash Bin for recovery.':'');}
 
 const saveFeedback=(()=>{
  let source=null,seq=0,timer,box;const busy=new WeakSet();
@@ -172,22 +172,46 @@ const saveFeedback=(()=>{
 })();
 async function saveNewRecord(list,item,fields=[]){const draft=fields.map(id=>[$(id),$(id)?.value]);list.push(item);if(await saveState()===false){const i=list.indexOf(item);if(i>=0)list.splice(i,1);return false}for(const [el,v] of draft)if(el&&el.value===v)el.value='';return true}
 
+// Recoverable removal is an explicit, per-browser choice, not silent retention.
+const recoveryPreferenceKey="moncy-recoverable-removal-v1";
+function recoveryEnabled(){try{return localStorage.getItem(recoveryPreferenceKey)==="yes"}catch{return false}}
+function setRecoveryPreference(enabled){try{localStorage.setItem(recoveryPreferenceKey,enabled?"yes":"no");return true}catch{return false}}
+function syncRecoveryControl(){const control=document.getElementById("recoverableRemoval");if(control)control.checked=recoveryEnabled();}
+document.getElementById("recoverableRemoval")?.addEventListener("change",e=>{
+ const control=e.currentTarget;
+ if(control.checked&&!window.confirm("Enable recovery? Removed saved entries, including personal journal and health records, may be retained in the private Admin Trash Bin until restored or purged. Administrators can view them. Enable this only if you agree.")){control.checked=false;return;}
+ if(!setRecoveryPreference(control.checked)){control.checked=false;toast("Could not save your recovery preference.");return;}
+ toast(control.checked?"Recoverable removal enabled.":"Recovery disabled for future removals.");
+});
+syncRecoveryControl();
+let saveEpoch=0;
 async function saveState(control){
  const op=saveFeedback.begin(control);const fail=()=>{saveFeedback.end(op,false);return false;};
-  if(!client)return fail();
-  stampNewRecords();const snapshot=JSON.parse(JSON.stringify(state));
-  saveQueue=saveQueue.then(async()=>{
-    saveInProgress=true;
-    const updatedAt=new Date().toISOString();
-    const {error}=await client.from('wellness_state').upsert({id:1,state:snapshot,updated_at:updatedAt},{onConflict:'id'});
-    saveInProgress=false;
-    if(error){console.error('Cloud save failed',error);return fail();}
-    lastAppliedUpdatedAt=updatedAt;rememberRecords();try{renderAll()}catch(error){console.error('Saved but render failed',error)}
-    if(pendingRemoteUpdate){pendingRemoteUpdate=false;try{await refreshSharedState()}catch(e){console.error('Could not refresh shared data',e)}}
-    saveFeedback.end(op,true);return true;
-  }).catch(error=>{saveInProgress=false;console.error('Cloud save failed',error);return fail();});
-  return saveQueue;
+ if(!client)return fail();
+ stampNewRecords();const snapshot=JSON.parse(JSON.stringify(state));
+ const epoch=saveEpoch,base=lastAppliedUpdatedAt, recoverable=recoveryEnabled();
+ saveQueue=saveQueue.then(async()=>{
+   if(epoch!==saveEpoch)return fail();
+   // Queued local saves may use the version returned by the previous local save.
+   // A remote update between local snapshots is not silently overwritten.
+   if(base!==lastAppliedUpdatedAt&&lastAppliedUpdatedAt!==lastLocalSaveVersion){saveEpoch++;toast("Data changed on another device. Please try again.");return fail();}
+   saveInProgress=true;
+   const {data:updatedAt,error}=await client.rpc("moncy_save_wellness",{p_state:snapshot,p_expected:lastAppliedUpdatedAt,p_recoverable:recoverable});
+   saveInProgress=false;
+   if(error||!updatedAt){
+     console.error("Cloud save failed",error);saveEpoch++;
+     try{await refreshSharedState()}catch(e){console.error("Cloud refresh failed",e)}
+     toast("Save could not complete. Check the latest entries and try again.");
+     return fail();
+   }
+   lastAppliedUpdatedAt=updatedAt;lastLocalSaveVersion=updatedAt;rememberRecords();
+   try{renderAll()}catch(error){console.error("Saved but render failed",error)}
+   if(pendingRemoteUpdate){pendingRemoteUpdate=false;try{await refreshSharedState()}catch(e){console.error("Could not refresh shared data",e)}}
+   saveFeedback.end(op,true);return true;
+ }).catch(error=>{saveInProgress=false;saveEpoch++;console.error("Cloud save failed",error);return fail();});
+ return saveQueue;
 }
+let lastLocalSaveVersion=null;
 function setStorageStatus(){const el=$('settingsStorageStatus');if(el)el.textContent=cloudConfigured?'Connecting…':'Not configured';}
 function showApp(){ window.MoncyCloudReady=true;$('authView').classList.add('hidden');$('appView').classList.remove('hidden');setStorageStatus();$('todayLabel').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});applyAppearance(state.preferences?.appearance||'light');window.applyMoncySkin?.(state.preferences?.skin||'blush');renderAll();applyMoodAmbience();subscribeSharedState();window.MoncyNotifications?.loaded();window.dispatchEvent(new Event('moncy-cloud-ready'));}
 function showAuth(message=''){ window.MoncyCloudReady=false;$('appView').classList.add('hidden');$('authView').classList.remove('hidden');if(message)$('authMessage').textContent=message; }
