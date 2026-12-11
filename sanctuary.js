@@ -418,7 +418,7 @@ ${lantern(300, 30)}${lantern(800, 0)}${lantern(1300, 40)}
     const saved = h('div', { class: 'sx-saved' });
     const renderSaved = () => {
       const list = (typeof state !== 'undefined' && state.sanctuary?.reflections || []).slice(-4).reverse();
-      saved.replaceChildren(...(list.length ? [h('p', { class: 'sx-small' }, 'Your saved reflections')] : []), ...list.map(r => h('div', { class: 'sx-saveditem' }, h('span', null, (r.text || '').slice(0, 140)), h('button', { type: 'button', class: 'sx-link', 'aria-label': 'Delete this reflection', onclick: async e => { if(!confirm(deletePrompt('reflection')))return;const old=state.sanctuary.reflections;state.sanctuary.reflections=old.filter(x=>x.id!==r.id);if(await saveState(e.currentTarget)===false)state.sanctuary.reflections=old;renderSaved(); } }, 'Delete'))));
+      saved.replaceChildren(...(list.length ? [h('p', { class: 'sx-small' }, 'Your saved reflections')] : []), ...list.map(r => h('div', { class: 'sx-saveditem' }, h('span', null, (r.text || '').slice(0, 140)), h('button', { type: 'button', class: 'sx-link', 'aria-label': 'Trash this reflection', onclick: async e => { if(!confirm(deletePrompt('reflection')))return;const old=state.sanctuary.reflections;state.sanctuary.reflections=old.filter(x=>x.id!==r.id);if(await saveState(e.currentTarget)===false)state.sanctuary.reflections=old;renderSaved(); } }, 'Trash'))));
     };
     renderSaved();
     return h('div', null, prompt, ta, h('div', { class: 'sx-actions' },
