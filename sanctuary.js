@@ -263,13 +263,12 @@ ${lantern(300, 30)}${lantern(800, 0)}${lantern(1300, 40)}
     expBox = h('div', { class: 'sx-card sx-exp' });
     return sceneEl(6, 'sx-wide', expBox);
   }
-  const persist = (kind, text) => {
+  const persist = async (kind, text) => {
     try {
       if (!text || !text.trim() || typeof state === 'undefined') return false;
       state.sanctuary = state.sanctuary || { reflections: [], goodThings: [] };
       state.sanctuary.reflections = state.sanctuary.reflections || [];
-      state.sanctuary.reflections.push({ id: crypto.randomUUID(), kind, text: text.trim(), date: today() });
-      saveState(); return true;
+      return await saveNewRecord(state.sanctuary.reflections,{id:crypto.randomUUID(),kind,text:text.trim(),date:today()});
     } catch (e) { return false; }
   };
   function voiceBlock(src) {
@@ -304,7 +303,7 @@ ${lantern(300, 30)}${lantern(800, 0)}${lantern(1300, 40)}
       const rain = h('div', { class: 'sx-rain', 'aria-hidden': 'true' }); for (let i = 0; i < 22; i++) rain.append(h('i', { style: `left:${(rnd() * 100).toFixed(0)}%;animation-delay:-${(rnd() * 2).toFixed(2)}s;animation-duration:${(1.2 + rnd()).toFixed(2)}s` }));
       const fall = h('p', { class: 'sx-fall', 'aria-live': 'polite' });
       const go1 = btn('Let it fall like rain', () => { const t = ta.value.trim(); if (!t) { announce('Nothing to let go of. That’s okay too.'); fall.textContent = 'Nothing needs to be written. You can simply sit with it.'; return; } fall.textContent = t; fall.classList.remove('melt'); void fall.offsetWidth; fall.classList.add('melt'); ta.value = ''; announce('Your words are falling away like rain.'); }, 'ghost');
-      body.append(intro, soft(c.prompt), ta, h('div', { class: 'sx-actions' }, go1, btn('Save to shared space', () => { if (persist('sad', ta.value)) { ta.value = ''; announce('Saved to your shared space.'); fall.textContent = 'Saved to your shared space.'; } else announce('Nothing to save.'); }, 'ghost')), fall, rain);
+      body.append(intro, soft(c.prompt), ta, h('div', { class: 'sx-actions' }, go1, btn('Save to shared space', async () => { if (await persist('sad', ta.value)) { ta.value = ''; announce('Saved to your shared space.'); fall.textContent = 'Saved to your shared space.'; } else announce('Could not save, or nothing to save yet.'); }, 'ghost')), fall, rain);
     } else if (c.id === 'overthinking') {
       const ta = h('textarea', { class: 'sx-input', rows: '3', 'aria-label': 'The thought that keeps circling', placeholder: 'The thought that keeps circling…' });
       const lake = h('div', { class: 'sx-lakestrip', 'aria-live': 'polite' });
@@ -342,13 +341,13 @@ ${lantern(300, 30)}${lantern(800, 0)}${lantern(1300, 40)}
       body.append(intro, ...inputs, h('div', { class: 'sx-actions' }, btn('See what’s true', () => {
         const vals = inputs.map((l, i) => [c.fields[i], l.querySelector('input').value.trim()]).filter(v => v[1]);
         if (!vals.length) { mirror.replaceChildren(soft('Even if nothing comes to mind right now: ' + c.mirror)); return; }
-        mirror.replaceChildren(soft(c.mirror), h('ul', { class: 'sx-list' }, vals.map(v => h('li', null, h('em', null, v[0] + ': '), v[1]))), btn('Save to shared space', () => { persist('not-enough', vals.map(v => v[0] + ': ' + v[1]).join('\n')); announce('Saved to your shared space.'); }, 'ghost'));
+        mirror.replaceChildren(soft(c.mirror), h('ul', { class: 'sx-list' }, vals.map(v => h('li', null, h('em', null, v[0] + ': '), v[1]))), btn('Save to shared space', async () => { if(await persist('not-enough', vals.map(v => v[0] + ': ' + v[1]).join('\n')))announce('Saved to your shared space.'); }, 'ghost'));
       }, 'ghost')), mirror);
     } else if (c.id === 'lost') {
       let i = 0; const q = h('p', { class: 'sx-soft sx-q' }, c.questions[0]);
       const ta = h('textarea', { class: 'sx-input', rows: '2', 'aria-label': 'Your thoughts (optional)', placeholder: 'Optional. Think, or write.' });
       const nextQ = btn('Another question', () => { i = (i + 1) % c.questions.length; q.textContent = c.questions[i]; pulse(q); ta.value = ''; announce(c.questions[i]); }, 'ghost');
-      body.append(intro, q, ta, h('div', { class: 'sx-actions' }, nextQ, btn('Save to shared space', () => { if (persist('lost', c.questions[i] + '\n' + ta.value)) announce('Saved to your shared space.'); }, 'ghost')), soft(c.closing));
+      body.append(intro, q, ta, h('div', { class: 'sx-actions' }, nextQ, btn('Save to shared space', async () => { if (await persist('lost', c.questions[i] + '\n' + ta.value)) announce('Saved to your shared space.'); }, 'ghost')), soft(c.closing));
     }
     expShell(c, body);
     go(6);
@@ -419,12 +418,12 @@ ${lantern(300, 30)}${lantern(800, 0)}${lantern(1300, 40)}
     const saved = h('div', { class: 'sx-saved' });
     const renderSaved = () => {
       const list = (typeof state !== 'undefined' && state.sanctuary?.reflections || []).slice(-4).reverse();
-      saved.replaceChildren(...(list.length ? [h('p', { class: 'sx-small' }, 'Your saved reflections')] : []), ...list.map(r => h('div', { class: 'sx-saveditem' }, h('span', null, (r.text || '').slice(0, 140)), h('button', { type: 'button', class: 'sx-link', 'aria-label': 'Delete this reflection', onclick: () => { state.sanctuary.reflections = state.sanctuary.reflections.filter(x => x.id !== r.id); saveState(); renderSaved(); } }, 'Delete'))));
+      saved.replaceChildren(...(list.length ? [h('p', { class: 'sx-small' }, 'Your saved reflections')] : []), ...list.map(r => h('div', { class: 'sx-saveditem' }, h('span', null, (r.text || '').slice(0, 140)), h('button', { type: 'button', class: 'sx-link', 'aria-label': 'Delete this reflection', onclick: async e => { if(!confirm(deletePrompt('reflection')))return;const old=state.sanctuary.reflections;state.sanctuary.reflections=old.filter(x=>x.id!==r.id);if(await saveState(e.currentTarget)===false)state.sanctuary.reflections=old;renderSaved(); } }, 'Delete'))));
     };
     renderSaved();
     return h('div', null, prompt, ta, h('div', { class: 'sx-actions' },
       btn('Another prompt', () => { pi = (pi + 1) % C.writePrompts.length; prompt.textContent = C.writePrompts[pi]; pulse(prompt); }, 'ghost'),
-      btn('Save to shared space', () => { if (persist('reflection', C.writePrompts[pi] + '\n' + ta.value)) { ta.value = ''; status.textContent = 'Saved to your shared space.'; renderSaved(); } else status.textContent = 'Nothing to save yet.'; }, 'ghost'),
+      btn('Save to shared space', async () => { if (await persist('reflection', C.writePrompts[pi] + '\n' + ta.value)) { ta.value = ''; status.textContent = 'Saved to your shared space.'; renderSaved(); } else status.textContent = 'Could not save, or nothing to save yet.'; }, 'ghost'),
       btn('Discard', () => { ta.value = ''; status.textContent = 'Discarded. Nothing was kept.'; }, 'ghost')), status, saved);
   }
   /* Three good things */
@@ -432,9 +431,9 @@ ${lantern(300, 30)}${lantern(800, 0)}${lantern(1300, 40)}
     const ins = [1, 2, 3].map(n => h('input', { type: 'text', class: 'sx-input', maxlength: '140', 'aria-label': 'Good thing ' + n, placeholder: 'Something pleasant, meaningful or comforting' }));
     const status = h('p', { class: 'sx-small', 'aria-live': 'polite' });
     return h('div', null, soft(C.goodThingsIntro), ...ins, h('div', { class: 'sx-actions' },
-      btn('Save to shared space', () => {
+      btn('Save to shared space', async () => {
         const t = ins.map(i => i.value.trim()).filter(Boolean); if (!t.length) { status.textContent = 'Nothing to save yet. Noticing is enough too.'; return; }
-        try { state.sanctuary = state.sanctuary || { reflections: [], goodThings: [] }; state.sanctuary.goodThings = state.sanctuary.goodThings || []; state.sanctuary.goodThings.push({ id: crypto.randomUUID(), items: t, date: today() }); saveState(); ins.forEach(i => i.value = ''); status.textContent = 'Saved to your shared space.'; } catch (e) { status.textContent = 'Could not save right now.'; }
+        try { state.sanctuary = state.sanctuary || { reflections: [], goodThings: [] }; state.sanctuary.goodThings = state.sanctuary.goodThings || []; if(await saveNewRecord(state.sanctuary.goodThings,{id:crypto.randomUUID(),items:t,date:today()})){ins.forEach(i=>i.value='');status.textContent='Saved to your shared space.';}else status.textContent='Could not save. Your words are still here.'; } catch (e) { status.textContent = 'Could not save right now.'; }
       }, 'ghost'),
       btn('Not now', () => { ins.forEach(i => i.value = ''); closePanel(); }, 'ghost')), status);
   }
