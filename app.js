@@ -56,7 +56,7 @@ const deleteMessages={
  check:['Check-in removed','Your check-in history has been updated.','ripple','Delete this check-in?'],
  reflection:['Reflection trashed','Your other reflections remain.','paper','Delete this reflection permanently?']
 };
-function deletePrompt(type){const names={journal:"journal entry",mind:"state of mind entry",water:"water log",task:"task and its reminder",goal:"goal",memory:"memory",letter:"letter",fav:"favourite",garden:"garden moment",comfort:"comfort note",period:"cycle entry","period-log":"daily cycle note",med:"medication schedule and its associated logs",check:"check-in",reflection:"reflection"};const name=names[type]||"entry";return "Move this "+name+" to the Admin Trash Bin?"+(type==="med"?" This does not change your prescribed treatment.":type==="period"?" Estimates may change.":"");}
+function deletePrompt(type){const names={journal:"journal entry",mind:"state of mind entry",water:"water log",task:"task and its reminder",goal:"goal",memory:"memory",letter:"letter",fav:"favourite",garden:"garden moment",comfort:"comfort note",period:"cycle entry","period-log":"daily cycle note",med:"medication schedule and its associated logs",check:"check-in",reflection:"reflection"};const name=names[type]||"entry";return "trash this "+name+" entry ?"+(type==="med"?" This does not change your prescribed treatment.":type==="period"?" Estimates may change.":"");}
 
 const saveFeedback=(()=>{
  let source=null,seq=0,timer,box;const busy=new WeakSet();
