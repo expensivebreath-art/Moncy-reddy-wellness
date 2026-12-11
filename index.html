@@ -736,9 +736,109 @@
   setInterval(render, 60000);
 })();
 </script>
+
+<style id="moncy-admin-dashboard-style">
+#moncyAdmin{--ad-bg:#1d151f;--ad-side:#241a27;--ad-card:#2b202e;--ad-hover:#39283c;--ad-line:#49384c;--ad-ink:#f4e7ef;--ad-muted:#c5b0c2;--ad-accent:#e1aed0;--ad-active:#52354f;--ad-button:#dba9c8;--ad-button-ink:#291928;color-scheme:dark;box-sizing:border-box;width:min(29rem,calc(100% - 1.5rem));max-width:calc(100% - 1rem);max-height:92dvh;padding:0;border:1px solid var(--ad-line);border-radius:1.35rem;background:var(--ad-bg);color:var(--ad-ink);box-shadow:0 24px 90px #0009;font-family:inherit;overflow:auto}
+body[data-skin="space"] #moncyAdmin{--ad-bg:#101626;--ad-side:#141d30;--ad-card:#19243a;--ad-hover:#24324d;--ad-line:#344461;--ad-ink:#edf1ff;--ad-muted:#afbedc;--ad-accent:#c0ceff;--ad-active:#2e4065;--ad-button:#bdcbf5;--ad-button-ink:#15203a}
+#moncyAdmin.admin-authenticated{width:min(76rem,calc(100% - 2rem));height:min(52rem,92dvh);overflow:hidden}
+#moncyAdmin *,#moncyAdmin *:before,#moncyAdmin *:after{box-sizing:border-box}
+#moncyAdmin svg{width:1.15rem;height:1.15rem;flex:none}
+#moncyAdmin .muted{color:var(--ad-muted);font-size:.8rem;line-height:1.55}
+#moncyAdmin h2,#moncyAdmin h3,#moncyAdmin h4,#moncyAdmin p{margin:0}
+#moncyAdmin h2,#moncyAdmin h3,#moncyAdmin h4{color:var(--ad-ink)}
+#moncyAdmin .admin-eyebrow{font-size:.62rem;font-weight:750;letter-spacing:.15em;color:var(--ad-accent);line-height:1.4}
+#moncyAdmin .admin-topbar{height:4.6rem;position:relative;padding:.8rem 1.25rem;border-bottom:1px solid var(--ad-line);background:var(--ad-side);gap:.6rem}
+#moncyAdmin .admin-brand{display:flex;align-items:center;gap:.8rem;min-width:0}
+#moncyAdmin .admin-brand>svg{width:2.5rem;height:2.5rem;padding:.55rem;border:1px solid var(--ad-line);border-radius:.85rem;background:var(--ad-active);color:var(--ad-accent)}
+#moncyAdmin .admin-brand h2{font-size:1.12rem;line-height:1.3;letter-spacing:-.02em}
+#moncyAdmin .btn{min-height:2.5rem;box-shadow:none!important;white-space:normal;line-height:1.3}
+#moncyAdmin .btn.soft,#moncyAdmin .btn.soft.small{color:var(--ad-ink)!important;background:var(--ad-hover)!important;border:1px solid var(--ad-line)!important}
+#moncyAdmin .btn.primary{color:var(--ad-button-ink)!important;background:var(--ad-button)!important;border:1px solid var(--ad-button)!important}
+#moncyAdmin button:focus-visible,#moncyAdmin input:focus-visible,#moncyAdmin select:focus-visible,#moncyAdmin textarea:focus-visible{outline:2px solid var(--ad-accent);outline-offset:2px}
+#moncyAdmin .admin-close{display:flex;align-items:center;gap:.4rem}
+#moncyAdmin .admin-close span{font-size:1.2rem}
+#moncyAdmin .admin-login-intro{padding:1.6rem 1.5rem .3rem;text-align:center}
+#moncyAdmin .admin-login-intro h3{font-size:1.45rem;margin:.8rem 0 .35rem}
+#moncyAdmin .admin-login-icon{width:3.25rem;height:3.25rem;border-radius:1rem;background:var(--ad-active);color:var(--ad-accent);display:grid;place-items:center;margin:auto}
+#moncyAdmin .admin-login-icon svg{width:1.7rem;height:1.7rem}
+#moncyAdmin.admin-authenticated .admin-login-intro{display:none}
+#moncyAdmin #adminLogin{padding:.65rem 1.5rem 1.65rem;margin:0;gap:.9rem}
+#moncyAdmin #adminLogin .btn{margin-top:.4rem;min-height:2.9rem}
+#moncyAdmin .admin-status{position:absolute;z-index:10;top:auto;bottom:1rem;left:1rem;right:1rem;background:var(--ad-active);color:var(--ad-ink);border:1px solid var(--ad-line);border-radius:.8rem;box-shadow:0 6px 24px #0005;padding:.8rem 1rem;pointer-events:none}
+#moncyAdmin:not(.admin-authenticated) .admin-status{position:relative;bottom:auto;left:auto;right:auto;margin:.6rem 1.5rem}
+#moncyAdmin #adminWorkspace{height:calc(100% - 4.6rem);display:grid;grid-template-columns:14.25rem minmax(0,1fr);min-height:0}
+#moncyAdmin .admin-sidebar{display:flex;flex-direction:column;background:var(--ad-side);border-right:1px solid var(--ad-line);min-height:0;padding:1rem .65rem .75rem}
+#moncyAdmin .admin-nav-scroll{flex:1;overflow:auto;min-height:0}
+#moncyAdmin .admin-nav-label{display:block;font-size:.59rem;letter-spacing:.15em;font-weight:750;color:var(--ad-muted);margin:.85rem .8rem .45rem}
+#moncyAdmin .admin-nav-button{display:flex;width:100%;align-items:center;gap:.65rem;text-align:left;color:var(--ad-muted);background:transparent;border:1px solid transparent;border-radius:.7rem;min-height:2.65rem;padding:.55rem .7rem;font:inherit;font-size:.81rem;font-weight:550;cursor:pointer}
+#moncyAdmin .admin-nav-button svg{color:var(--ad-accent)}
+#moncyAdmin .admin-nav-button:hover{background:var(--ad-hover);color:var(--ad-ink)}
+#moncyAdmin .admin-nav-button[aria-current="page"]{background:var(--ad-active);border-color:var(--ad-line);color:var(--ad-ink);font-weight:700}
+#moncyAdmin .admin-sidebar-account{border-top:1px solid var(--ad-line);margin-top:.5rem;padding:.8rem .35rem .1rem;display:grid;grid-template-columns:8px 1fr;gap:.5rem;align-items:center}
+#moncyAdmin .admin-sidebar-account p{font-size:.68rem;overflow-wrap:anywhere}
+#moncyAdmin .admin-sidebar-account button{grid-column:1/-1;min-height:2.3rem}
+#moncyAdmin .admin-session-dot{width:7px;height:7px;border-radius:100%;background:#9bd3aa}
+#moncyAdmin .admin-main{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;padding:clamp(1rem,3vw,1.8rem)}
+#moncyAdmin .admin-page-head{margin:0 0 1.15rem}
+#moncyAdmin .admin-page-head h3{font-size:1.85rem;letter-spacing:-.035em;line-height:1.25;margin:.28rem 0}
+#moncyAdmin .admin-overview{display:grid;gap:1rem}
+#moncyAdmin .admin-welcome{position:relative;isolation:isolate;min-height:8.25rem;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.35rem 1.45rem;border:1px solid var(--ad-line);border-radius:1rem;background:linear-gradient(115deg,var(--ad-active),var(--ad-card))}
+#moncyAdmin .admin-welcome h3{font-size:clamp(1.5rem,3vw,2.15rem);line-height:1.2;letter-spacing:-.035em;margin:.45rem 0;overflow-wrap:anywhere}
+#moncyAdmin .admin-welcome p{font-size:.83rem;color:var(--ad-muted)}
+#moncyAdmin .admin-welcome-moon{width:5.5rem;height:5.5rem;flex:none;border-radius:50%;background:radial-gradient(circle at 32% 28%,#f7e1df,#d9b3cc 45%,#996b98 90%);box-shadow:0 0 2rem #dba9c847;position:relative;opacity:.85}
+#moncyAdmin .admin-welcome-moon:after{content:"";position:absolute;inset:-.7rem;border:1px solid #e8c7e54a;border-radius:50%}
+#moncyAdmin .admin-kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7rem}
+#moncyAdmin .admin-kpi{min-width:0;background:var(--ad-card);border:1px solid var(--ad-line);border-radius:.9rem;padding:.9rem;display:flex;flex-direction:column;gap:.3rem}
+#moncyAdmin .admin-kpi-icon{width:2.15rem;height:2.15rem;display:grid;place-items:center;color:var(--ad-accent);background:var(--ad-active);border-radius:.6rem}
+#moncyAdmin .admin-kpi strong{font-size:1.75rem;line-height:1.25;margin-top:.2rem;letter-spacing:-.035em;font-variant-numeric:tabular-nums;color:var(--ad-ink);overflow-wrap:anywhere}
+#moncyAdmin #adminKpiTrash{font-size:1.25rem;letter-spacing:-.02em;line-height:2.18rem}
+#moncyAdmin .admin-kpi span{font-size:.78rem;font-weight:650;color:var(--ad-ink)}
+#moncyAdmin .admin-kpi small{font-size:.65rem;color:var(--ad-muted);line-height:1.4}
+#moncyAdmin .admin-overview-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:.8rem;align-items:stretch}
+#moncyAdmin .admin-panel{background:var(--ad-card);border:1px solid var(--ad-line);border-radius:1rem;padding:1.15rem;margin:0 0 .85rem;min-width:0}
+#moncyAdmin .admin-overview .admin-panel{margin:0}
+#moncyAdmin .admin-panel h4,#moncyAdmin .admin-panel summary{font-size:.98rem;font-weight:750;color:var(--ad-ink)}
+#moncyAdmin .admin-panel summary{padding:.15rem 0 .8rem;cursor:pointer}
+#moncyAdmin .admin-panel:not([open]):is(details) summary{padding-bottom:.15rem}
+#moncyAdmin .admin-panel h4+.muted{margin-top:.22rem}
+#moncyAdmin .admin-section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:.5rem}
+#moncyAdmin .admin-inline-link{background:transparent;border:0;color:var(--ad-accent);font:inherit;font-size:.73rem;cursor:pointer;white-space:nowrap;padding:.2rem}
+#moncyAdmin .admin-chart{display:flex;align-items:stretch;justify-content:space-around;gap:.45rem;min-height:9rem;padding:.85rem 0 .25rem;overflow-x:auto}
+#moncyAdmin .admin-chart-column{flex:1;min-width:1.6rem;display:flex;flex-direction:column;align-items:center;gap:.4rem}
+#moncyAdmin .admin-chart-column strong{font-size:.75rem;color:var(--ad-ink);font-variant-numeric:tabular-nums}
+#moncyAdmin .admin-chart-track{height:5.7rem;width:min(1.6rem,90%);display:flex;align-items:flex-end;border-radius:.35rem;background:var(--ad-hover);overflow:hidden}
+#moncyAdmin .admin-chart-bar{width:100%;border-radius:.35rem;background:var(--ad-accent);min-height:0}
+#moncyAdmin .admin-chart-column small{font-size:.63rem;color:var(--ad-muted)}
+#moncyAdmin .admin-quick-grid{display:grid;gap:.45rem;margin-top:.75rem}
+#moncyAdmin .admin-quick{display:flex;align-items:center;gap:.6rem;width:100%;min-height:2.55rem;background:var(--ad-bg);border:1px solid var(--ad-line);border-radius:.6rem;padding:.5rem .65rem;color:var(--ad-ink);font:inherit;font-size:.76rem;text-align:left;cursor:pointer}
+#moncyAdmin .admin-quick svg{color:var(--ad-accent)}
+#moncyAdmin .admin-quick:hover{background:var(--ad-hover)}
+#moncyAdmin .admin-chevron{margin-left:auto;color:var(--ad-muted);font-size:1rem}
+#moncyAdmin .admin-events,#moncyAdmin #adminTrashList{list-style:none;padding:0;margin:.6rem 0 0}
+#moncyAdmin .admin-dashboard-event{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem;border-top:1px solid var(--ad-line);padding:.65rem 0;font-size:.8rem;color:var(--ad-ink)}
+#moncyAdmin .admin-dashboard-event small{color:var(--ad-muted);font-size:.68rem}
+#moncyAdmin input:not([type="checkbox"]),#moncyAdmin textarea,#moncyAdmin select{background:var(--ad-bg);color:var(--ad-ink);border:1px solid var(--ad-line);padding:.7rem .8rem;border-radius:.65rem;min-height:2.75rem;font-size:.85rem}
+#moncyAdmin input[type="checkbox"]{accent-color:var(--ad-accent)}
+#moncyAdmin .admin-fields{gap:.8rem;margin:.6rem 0 .2rem}
+#moncyAdmin .admin-fields label{font-size:.8rem;font-weight:600;color:var(--ad-ink);gap:.4rem}
+#moncyAdmin fieldset{border-color:var(--ad-line);border-radius:.65rem;padding:.75rem;margin-top:.9rem}
+#moncyAdmin legend{font-size:.78rem;color:var(--ad-muted);padding:0 .35rem}
+#moncyAdmin .admin-check{font-size:.8rem;color:var(--ad-ink);padding:.3rem}
+#moncyAdmin .admin-list-row{border-bottom:1px solid var(--ad-line);padding:.5rem 0;gap:.5rem;line-height:1.4;font-size:.8rem}
+#moncyAdmin .admin-device{background:var(--ad-bg);border:1px solid var(--ad-line);border-radius:.8rem;padding:.85rem;margin:.7rem 0;gap:.5rem}
+#moncyAdmin .admin-device input{flex:1;min-width:10rem}
+#moncyAdmin .admin-device strong{font-size:.93rem}
+#moncyAdmin .admin-config-actions{position:sticky;bottom:-1.8rem;background:var(--ad-bg);z-index:2;border-top:1px solid var(--ad-line);padding:.85rem 0;gap:.6rem}
+#moncyAdmin .admin-publish-buttons{display:flex;gap:.45rem;flex-wrap:wrap}
+#moncyAdmin .admin-page-intro{margin-bottom:.75rem}
+@media(max-width:800px){#moncyAdmin .admin-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#moncyAdmin .admin-overview-grid{grid-template-columns:1fr}#moncyAdmin #adminWorkspace{grid-template-columns:11.7rem minmax(0,1fr)}}
+@media(max-width:600px){#moncyAdmin.admin-authenticated{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border-radius:0;border:0}#moncyAdmin .admin-topbar{height:4.15rem;padding:.6rem .85rem}#moncyAdmin #adminWorkspace{display:flex;flex-direction:column;height:calc(100% - 4.15rem)}#moncyAdmin .admin-sidebar{flex:none;padding:0;border:0;border-bottom:1px solid var(--ad-line)}#moncyAdmin .admin-nav-scroll{overflow-x:auto;scrollbar-width:thin}#moncyAdmin .admin-nav-scroll nav{display:flex;align-items:center;gap:.3rem;padding:.55rem .65rem;min-width:max-content}#moncyAdmin .admin-nav-label{display:none}#moncyAdmin .admin-nav-button{width:auto;flex:none;min-height:2.6rem;gap:.4rem;font-size:.74rem;padding:.5rem .65rem}#moncyAdmin .admin-sidebar-account{margin:0;padding:.25rem .8rem .45rem;border:0;display:flex;gap:.5rem}#moncyAdmin .admin-sidebar-account p{flex:1;font-size:.64rem}#moncyAdmin .admin-sidebar-account button{min-height:1.9rem;padding:.25rem .55rem!important;font-size:.68rem}#moncyAdmin .admin-main{flex:1;padding:1rem .85rem calc(1rem + env(safe-area-inset-bottom,0px))}#moncyAdmin .admin-page-head h3{font-size:1.55rem}#moncyAdmin .admin-welcome{padding:1rem;min-height:7.5rem}#moncyAdmin .admin-welcome-moon{width:3.4rem;height:3.4rem}#moncyAdmin .admin-kpi{padding:.75rem}#moncyAdmin .admin-kpi strong{font-size:1.6rem}#moncyAdmin .admin-config-actions{bottom:-1rem}#moncyAdmin .admin-config-actions .admin-publish-buttons{width:100%}#moncyAdmin .admin-publish-buttons .btn{flex:1}#moncyAdmin .admin-panel{padding:.9rem}#moncyAdmin .admin-status{bottom:calc(.6rem + env(safe-area-inset-bottom,0px));left:.6rem;right:.6rem}}
+@media(prefers-reduced-motion:reduce){#moncyAdmin *{scroll-behavior:auto!important;animation:none!important}}
+</style>
 <dialog id="moncyAdmin" aria-labelledby="moncyAdminTitle">
-  <header><h2 id="moncyAdminTitle">Admin</h2><form method="dialog"><button class="btn soft small" autofocus>Close</button></form></header>
+  <header class="admin-topbar"><div class="admin-brand"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/><path d="M17 3v4m-2-2h4"/></svg><div><span class="admin-eyebrow">MONCY WELLNESS</span><h2 id="moncyAdminTitle">Control centre</h2></div></div><form method="dialog"><button class="btn soft small admin-close" autofocus aria-label="Close admin panel">Close <span aria-hidden="true">×</span></button></form></header>
   <p id="adminStatus" class="muted admin-status" role="status"></p>
+  <div class="admin-login-intro"><div class="admin-login-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg></div><h3>Private workspace</h3><p class="muted">Sign in to manage your wellness space.</p></div>
   <form id="adminLogin" class="admin-fields">
     <label>Username<input id="adminUsername" autocomplete="username" minlength="3" maxlength="32" required></label>
     <label>Password<input type="password" id="adminLoginPassword" autocomplete="current-password" minlength="12" maxlength="128" required></label>
@@ -746,57 +846,61 @@
     <button type="submit" class="btn primary" id="adminSignIn">Sign in</button>
   </form>
   <div id="adminWorkspace" hidden>
-    <div class="admin-heading"><p id="adminIdentity" class="muted"></p><button id="adminSignOut" class="btn soft small" type="button">Sign out</button></div>
-    <details open><summary>Notifications and devices</summary>
+    <aside class="admin-sidebar"><div class="admin-nav-scroll"><nav aria-label="Admin sections"><span class="admin-nav-label">WORKSPACE</span><button type="button" class="admin-nav-button" data-admin-nav="overview"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Overview</span></button><span class="admin-nav-label">CUSTOMIZE</span><button type="button" class="admin-nav-button" data-admin-nav="appearance"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 1-3.7 1.3 1.3 0 0 1 .7-2.4H17a4 4 0 0 0 4-4c0-4.4-4-7.9-9-7.9Z"/><path d="M7 10h.01M10 6h.01M15 7h.01M18 11h.01"/></svg><span>Appearance</span></button><button type="button" class="admin-nav-button" data-admin-nav="layout"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M9 11h12"/></svg><span>Home layout</span></button><button type="button" class="admin-nav-button" data-admin-nav="notifications"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9h18c0-1-3-2-3-9M10 21h4"/></svg><span>Notifications</span></button><button type="button" class="admin-nav-button" data-admin-nav="schedule"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4m8-4v4M3 10h18m-9 3v3l2 1"/></svg><span>Reminders</span></button><span class="admin-nav-label">MANAGE</span><button type="button" class="admin-nav-button" data-admin-nav="activity"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 16v-5m5 5V7m5 9v-3m5 3V4"/></svg><span>Activity</span></button><button type="button" class="admin-nav-button" data-admin-nav="revisions"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 3 6.7M3 5v7h7m2-5v5l4 2"/></svg><span>Revisions</span></button><button type="button" class="admin-nav-button" data-admin-nav="trash"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18m-14 0V3h10v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg><span>Trash Bin</span></button><button type="button" class="admin-nav-button" data-admin-nav="account"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg><span>Account security</span></button></nav></div><div class="admin-sidebar-account"><span class="admin-session-dot" aria-hidden="true"></span><p id="adminIdentity" class="muted"></p><button id="adminSignOut" class="btn soft small" type="button">Sign out</button></div></aside>
+    <main id="adminMain" class="admin-main">
+      <div class="admin-page-head"><span class="admin-eyebrow">ADMIN WORKSPACE</span><h3 id="adminPageTitle">Overview</h3><p id="adminPageSubtitle" class="muted">Your wellness space at a glance.</p></div>
+      <section data-admin-page="overview" class="admin-overview">
+        <div class="admin-welcome"><div><span class="admin-eyebrow">YOUR WELLNESS WORKSPACE</span><h3>Welcome, <span id="adminDashboardUser">Admin</span>.</h3><p>Make this little universe yours.</p></div><div class="admin-welcome-moon" aria-hidden="true"></div></div>
+        <div class="admin-kpi-grid"><article class="admin-kpi"><div class="admin-kpi-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 16v-5m5 5V7m5 9v-3m5 3V4"/></svg></div><strong id="adminKpiOpens">—</strong><span>Website opens</span><small>Last 7 days</small></article><article class="admin-kpi"><div class="admin-kpi-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg></div><strong id="adminKpiDevices">—</strong><span>Active devices</span><small>Enabled notifications</small></article><article class="admin-kpi"><div class="admin-kpi-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 3 6.7M3 5v7h7m2-5v5l4 2"/></svg></div><strong id="adminKpiRevision">—</strong><span>Live revision</span><small>Published configuration</small></article><article class="admin-kpi"><div class="admin-kpi-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18m-14 0V3h10v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></div><strong id="adminKpiTrash">—</strong><span>Trash Bin</span><small>Integration status</small></article></div>
+        <div class="admin-overview-grid"><section class="admin-panel admin-chart-panel"><div class="admin-section-heading"><div><h4>Website activity</h4><p class="muted">Last 7 days · India time</p></div><button type="button" class="admin-inline-link" data-admin-jump="activity">Details ›</button></div><div id="adminOpenChart" class="admin-chart" role="img" aria-label="Daily website opens over the last seven days"></div></section>
+          <section class="admin-panel"><h4>Quick controls</h4><p class="muted">Jump to the settings you need.</p><div class="admin-quick-grid"><button type="button" class="admin-quick" data-admin-jump="notifications"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9h18c0-1-3-2-3-9M10 21h4"/></svg><span>Test notifications</span><span class="admin-chevron" aria-hidden="true">›</span></button><button type="button" class="admin-quick" data-admin-jump="appearance"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 1-3.7 1.3 1.3 0 0 1 .7-2.4H17a4 4 0 0 0 4-4c0-4.4-4-7.9-9-7.9Z"/><path d="M7 10h.01M10 6h.01M15 7h.01M18 11h.01"/></svg><span>Edit appearance</span><span class="admin-chevron" aria-hidden="true">›</span></button><button type="button" class="admin-quick" data-admin-jump="trash"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18m-14 0V3h10v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg><span>Manage Trash</span><span class="admin-chevron" aria-hidden="true">›</span></button><button type="button" class="admin-quick" data-admin-jump="revisions"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 3 6.7M3 5v7h7m2-5v5l4 2"/></svg><span>View revisions</span><span class="admin-chevron" aria-hidden="true">›</span></button></div></section></div>
+        <section class="admin-panel"><div class="admin-section-heading"><div><h4>Recent activity</h4><p class="muted">Latest changes in the admin workspace.</p></div><button type="button" class="admin-inline-link" data-admin-jump="activity">View all ›</button></div><ul id="adminDashboardRecent" class="admin-events"></ul></section>
+      </section>
+      <section data-admin-page="notifications" class="admin-page-intro" hidden><span class="admin-eyebrow" id="adminDeviceTotal">Registered devices</span></section>
+      <details open class="admin-panel" data-admin-page="notifications" hidden><summary>Notifications and devices</summary>
       <button class="btn soft small" id="adminTestAll" type="button">Send test to all enabled devices</button>
       <ul id="adminTestResults"></ul><div id="adminDevices"></div>
     </details>
-    <form id="adminConfiguration">
-      <details open><summary>Appearance and loading</summary>
+      <form id="adminConfiguration" hidden>
+        <details open class="admin-panel" data-admin-page="appearance" hidden><summary>Appearance and loading</summary>
         <div class="admin-fields">
           <label>Loading welcome<input name="welcome" maxlength="120"></label>
           <label>Journal quote<textarea name="quote" maxlength="240" rows="2"></textarea></label>
           <label>Loading accent<input name="accent" maxlength="7" placeholder="#51142d"></label>
           <label>Moonrise animation<select name="motion"><option value="slow">Slow</option><option value="subtle">Subtle</option><option value="still">Still</option></select></label>
         </div>
-      </details>
-      <details><summary>Home layout</summary>
-        <p class="muted">Reorder these Home cards or hide them from Home.</p><ol id="adminOrder"></ol>
-        <fieldset><legend>Hide on Home</legend><div id="adminHidden" class="admin-checks"></div></fieldset>
-      </details>
-      <details><summary>Background reminder schedule</summary>
-        <p class="muted">Times and quiet hours use each device’s time zone. Each device must already have the category enabled. Medication times follow the saved schedule.</p>
-        <div id="adminTimes" class="admin-fields"></div>
-        <div class="admin-fields admin-two"><label>Quiet hours start<input type="time" name="quietStart"></label><label>Quiet hours end<input type="time" name="quietEnd"></label></div>
-        <fieldset><legend>Pause categories</legend><div id="adminPaused" class="admin-checks"></div></fieldset>
-      </details>
-      <details open><summary>Mobile preview</summary>
+      </details><details open class="admin-panel" data-admin-page="appearance" hidden><summary>Mobile preview</summary>
         <div class="admin-actions"><label>Preview theme <select id="adminPreviewTheme"><option value="bloom">Bloom</option><option value="space">Space</option></select></label><button class="btn soft small" type="button" id="adminReplay">Replay moonrise</button></div>
         <div id="adminPreview" class="admin-phone" data-theme="bloom">
           <div class="admin-preview-launch"><div class="admin-preview-moon" aria-hidden="true"></div><p data-preview-quote></p><small data-preview-welcome></small></div>
           <div class="admin-preview-home"><strong>Home cards</strong><ul data-preview-layout></ul></div>
         </div>
+      </details><details open class="admin-panel" data-admin-page="layout" hidden><summary>Home layout</summary>
+        <p class="muted">Reorder these Home cards or hide them from Home.</p><ol id="adminOrder"></ol>
+        <fieldset><legend>Hide on Home</legend><div id="adminHidden" class="admin-checks"></div></fieldset>
+      </details><details open class="admin-panel" data-admin-page="schedule" hidden><summary>Background reminder schedule</summary>
+        <p class="muted">Times and quiet hours use each device’s time zone. Each device must already have the category enabled. Medication times follow the saved schedule.</p>
+        <div id="adminTimes" class="admin-fields"></div>
+        <div class="admin-fields admin-two"><label>Quiet hours start<input type="time" name="quietStart"></label><label>Quiet hours end<input type="time" name="quietEnd"></label></div>
+        <fieldset><legend>Pause categories</legend><div id="adminPaused" class="admin-checks"></div></fieldset>
       </details>
-      <div class="admin-actions"><button type="button" class="btn soft" id="adminSaveDraft">Save draft</button><button type="submit" class="btn primary" id="adminPublish">Publish changes</button></div>
-    </form>
-    <details><summary>Published revisions</summary><ol id="adminHistory"></ol></details>
-    <details open><summary>Website opens · Last 7 days</summary>
+        <div id="adminConfigActions" class="admin-config-actions admin-actions" hidden><span class="muted">Changes stay as drafts until published.</span><div class="admin-publish-buttons"><button type="button" class="btn soft" id="adminSaveDraft">Save draft</button><button type="submit" class="btn primary" id="adminPublish">Publish changes</button></div></div>
+      </form>
+      <details open class="admin-panel" data-admin-page="activity" hidden><summary>Website opens · Last 7 days</summary>
       <p id="adminOpenTotal" class="muted"></p><ol id="adminOpenDays" aria-label="Daily website opens"></ol>
-    </details>
-    <details id="adminTrashSection" open><summary>Trash Bin <span id="adminTrashCount" class="muted"></span></summary>
+    </details><details open class="admin-panel" data-admin-page="activity" hidden><summary>Recent admin activity</summary><ul id="adminActivity"></ul></details><details open class="admin-panel" data-admin-page="revisions" hidden><summary>Published revisions</summary><ol id="adminHistory"></ol></details><details id="adminTrashSection" class="admin-panel" data-admin-page="trash" open hidden><summary>Trash Bin <span id="adminTrashCount" class="muted"></span></summary>
       <p class="muted" id="adminTrashStatus" role="status">Open or refresh to check deleted records.</p>
       <div class="admin-actions"><button type="button" id="adminTrashRefresh" class="btn soft small">Refresh</button><button type="button" id="adminTrashPrev" class="btn soft small" disabled>Previous</button><button type="button" id="adminTrashNext" class="btn soft small" disabled>Next</button></div>
       <ul id="adminTrashList" aria-label="Deleted wellness records"></ul>
-    </details>
-    <details><summary>Recent admin activity</summary><ul id="adminActivity"></ul></details>
-    <details><summary>Admin account</summary>
+    </details><details open class="admin-panel" data-admin-page="account" hidden><summary>Admin account</summary>
       <form id="adminAccount" class="admin-fields">
         <label>Current password<input type="password" id="adminCurrentPassword" autocomplete="current-password" minlength="12" maxlength="128" required></label>
         <label>New password<input type="password" id="adminNewPassword" autocomplete="new-password" minlength="12" maxlength="128"></label>
         <div class="admin-actions"><button type="submit" class="btn soft small" value="change">Change password</button><button type="submit" class="btn soft small" value="revoke" formnovalidate>Sign out all sessions</button></div>
       </form>
     </details>
+    </main>
   </div>
 </dialog>
-<script src="moncy-admin.js?v=trash-20261211-1"></script>
+<script src="moncy-admin.js?v=dashboard-20261211-2"></script>
 </body></html>
