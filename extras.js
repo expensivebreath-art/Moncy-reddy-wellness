@@ -68,8 +68,8 @@
   function setupQuote() {
     $id('quoteFavBtn')?.addEventListener('click', async () => {
       const q = currentQuote(); const i = (state.favourites || []).findIndex(f => f.type === 'Quote' && f.title === q);
-      if (i >= 0) state.favourites.splice(i, 1); else state.favourites.push({ id: uid(), title: q, type: 'Quote', note: 'Quote of the day' });
-      await saveState(); toast(i >= 0 ? 'Removed from favourites.' : 'Saved to your favourites ♡');
+      const removed=i>=0?state.favourites[i]:null; if (i >= 0) state.favourites.splice(i, 1); else state.favourites.push({ id: uid(), title: q, type: 'Quote', note: 'Quote of the day' });
+      if(await saveState()===false){if(removed)state.favourites.splice(i,0,removed);else state.favourites=state.favourites.filter(f=>!(f.type==='Quote'&&f.title===q));}
     });
     $id('quoteAnotherBtn')?.addEventListener('click', () => { quoteShift++; renderQuote(); });
   }
@@ -202,9 +202,9 @@
     $id('pdCancel').addEventListener('click', () => dlg.close());
     $id('pdSave').addEventListener('click', async () => {
       if (!photoUI.img) { toast('Choose a photo first, or use Cancel.'); return; }
-      state.profile = state.profile || {}; state.profile.photo = cv.toDataURL('image/jpeg', .82); await saveState(); dlg.close(); toast('Your photo is updated ♡');
+      state.profile = state.profile || {}; const old=state.profile.photo;state.profile.photo=cv.toDataURL('image/jpeg',.82);if(await saveState()===false){state.profile.photo=old;return;}dlg.close();
     });
-    $id('pdRemove').addEventListener('click', async () => { state.profile = state.profile || {}; state.profile.photo = ''; await saveState(); dlg.close(); toast('Photo removed.'); });
+    $id('pdRemove').addEventListener('click', async () => { state.profile = state.profile || {}; const old=state.profile.photo;state.profile.photo='';if(await saveState()===false){state.profile.photo=old;return;}dlg.close(); });
     dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
   }
 
@@ -251,7 +251,7 @@
     });
     $id('reliefSave').addEventListener('click', async () => {
       const t = rText || ''; if (!t) { toast('There’s no text to save. That’s okay.'); return; }
-      state.comfortNotes.push({ id: uid(), text: `[${rMood || 'Let it out'}] ${t}`, date: today() }); await saveState(); toast('Saved to your shared comfort notes.');
+      await saveNewRecord(state.comfortNotes,{id:uid(),text:`[${rMood || 'Let it out'}] ${t}`,date:today()});
     });
     $id('reliefDone').addEventListener('click', () => { reset(); toast('Be gentle with yourself today ♡'); });
   }
@@ -401,12 +401,12 @@ ${st === 'learning' ? `<div class="skill-prog"><button type="button" class="mini
       const b = e.target.closest('[data-sk]'); if (!b) return; const card = b.closest('.skill-card'), id = card.dataset.skill, S = state.skills, sk = allSkills().find(x => x.id === id); if (!sk) return;
       const act = b.dataset.sk;
       if (act === 'status') { S.status[id] = S.status[id] === b.dataset.val ? '' : b.dataset.val; await saveState(); }
-      else if (act === 'practice') { S.practice[id] = S.practice[id] || []; if (!S.practice[id].includes(today())) S.practice[id].push(today()); await saveState(); toast('Nice. Small practice adds up ♡'); }
-      else if (act === 'remove') { S.removed.push(id); await saveState(); showUndo(`Removed “${sk.name}”.`, async () => { S.removed = S.removed.filter(x => x !== id); await saveState(); }); }
+      else if (act === 'practice') { S.practice[id] = S.practice[id] || []; if(!S.practice[id].includes(today())){S.practice[id].push(today());if(await saveState()===false)S.practice[id]=S.practice[id].filter(d=>d!==today());} }
+      else if (act === 'remove') { S.removed.push(id); if(await saveState()===false){S.removed=S.removed.filter(x=>x!==id);return;}showUndo(`Removed “${sk.name}”.`, async () => { S.removed = S.removed.filter(x => x !== id); await saveState(); }); }
     });
     $id('skillAdd')?.addEventListener('click', async () => {
       const name = $id('skillName').value.trim(); if (!name) { toast('Give your skill a name first.'); return; }
-      state.skills.custom.push({ id: 'c_' + uid(), name, cat: $id('skillCat').value, mins: Math.max(5, Math.min(120, Number($id('skillMins').value) || 15)) }); $id('skillName').value = ''; await saveState(); toast('Skill added.');
+      await saveNewRecord(state.skills.custom,{id:'c_'+uid(),name,cat:$id('skillCat').value,mins:Math.max(5,Math.min(120,Number($id('skillMins').value)||15))},['skillName']);
     });
   }
 
@@ -460,7 +460,7 @@ ${st === 'learning' ? `<div class="skill-prog"><button type="button" class="mini
     $id('reqCats')?.addEventListener('click', e => { const b = e.target.closest('[data-reqcat]'); if (!b) return; reqCat = b.dataset.reqcat; $id('reqCats').querySelectorAll('button').forEach(x => x.classList.toggle('selected', x === b)); });
     $id('reqSend')?.addEventListener('click', async () => {
       const text = $id('reqText').value.trim(); if (!text) { toast('Type your idea first.'); return; }
-      const r = { id: uid(), category: reqCat, text, date: today(), status: 'received' }; state.requests.push(r); $id('reqText').value = ''; await saveState(); pushRequest(r); toast('Request sent. Thank you ♡');
+      const r = { id: uid(), category: reqCat, text, date: today(), status: 'received' }; if(await saveNewRecord(state.requests,r,['reqText']))pushRequest(r);
     });
   }
 
