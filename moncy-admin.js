@@ -84,7 +84,11 @@
     layout:["Home layout","Arrange the cards that appear on the home screen."],
     notifications:["Notifications","Manage connected devices and test notification delivery."],
     schedule:["Reminder schedule","Set reminder times, quiet hours and paused categories."],
-    activity:["Website activity","Review website opens and recent admin actions."],
+    activity:["Activity analytics","Graphical traffic and database save measurements."],
+    connections:["Connection activity","Expandable opted-in browser session cards."],
+    insights:["Smart insights","Calculated trends from real activity."],
+    system:["System health","Live service checks and diagnostics."],
+    storage:["Cloud storage","Database footprint and analytics retention."],
     revisions:["Revision history","Review published settings and restore an earlier revision."],
     trash:["Trash Bin","View, restore or permanently remove recoverable records."],
     account:["Account security","Manage your administrator password and active sessions."]
@@ -104,6 +108,7 @@
     el("adminConfiguration").hidden=!configPages.has(key);
     const main=el("adminMain");if(main)main.scrollTop=0;
     if(key==="trash")showTrashReadiness();
+    window.MoncyAdminIntelligence?.open(key);
   }
   const trashEndpoint="https://vteokpkquyqldftepxqs.supabase.co/functions/v1/moncy-wellness-trash";
   let trashPage=0,trashCategory="",trashSequence=0,trashCount=null;
@@ -113,6 +118,7 @@
     if(!response.ok){const err=new Error(result.error||"Trash service unavailable.");err.status=response.status;throw err;}
     return result;
   }
+  window.MoncyAdminIntelligence?.init(trashRequest,()=>snapshot);
   function clearTrashDetails(){const detail=el("adminTrashDetail");if(detail){detail.hidden=true;detail.replaceChildren();}}
   function setTrashCount(count){trashCount=count;const kpi=el("adminKpiTrash");if(kpi)kpi.textContent=count===null?"—":String(count);}
   function trashButton(label,fn,destructive=false){
@@ -206,6 +212,7 @@
     }
   }
   function signOut(){
+    window.MoncyAdminIntelligence?.clear();
     token="";snapshot=null;storage.write("");trashSequence++;trashPage=0;trashCategory="";setTrashCount(null);clearTrashDetails();el("adminTrashList")?.replaceChildren();dialog.classList.remove("admin-authenticated");adminPage="overview";
     el("adminWorkspace").hidden=true;el("adminLogin").hidden=false;
   }
