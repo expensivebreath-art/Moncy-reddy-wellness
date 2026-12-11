@@ -20,8 +20,16 @@
     anchors[key]=document.createComment("Home card position");
     nodes[key].before(anchors[key]);
   }
-  const storage={read(){try{return sessionStorage.getItem(sessionKey)||""}catch{return ""}},
-    write(token){try{if(token)sessionStorage.setItem(sessionKey,token);else sessionStorage.removeItem(sessionKey);}catch{}}};
+  const persistentKey=sessionKey+"-remembered";
+  const storage={
+    read(){let temporary="",remembered="";try{temporary=sessionStorage.getItem(sessionKey)||"";}catch{}try{remembered=localStorage.getItem(persistentKey)||"";}catch{}return temporary||remembered;},
+    write(value,remember=false){
+      let persisted=false;
+      try{if(value)sessionStorage.setItem(sessionKey,value);else sessionStorage.removeItem(sessionKey);}catch{}
+      try{if(value&&remember){localStorage.setItem(persistentKey,value);persisted=true;}else localStorage.removeItem(persistentKey);}catch{}
+      return persisted;
+    }
+  };
   let token=storage.read(),snapshot=null,busy=false,setupNeeded=false;
   const el=id=>document.getElementById(id);
   const dialog=el("moncyAdmin");
@@ -201,6 +209,12 @@
     token="";snapshot=null;storage.write("");trashSequence++;trashPage=0;trashCategory="";setTrashCount(null);clearTrashDetails();el("adminTrashList")?.replaceChildren();dialog.classList.remove("admin-authenticated");adminPage="overview";
     el("adminWorkspace").hidden=true;el("adminLogin").hidden=false;
   }
+  window.addEventListener("storage",event=>{
+    if(event.key===persistentKey&&event.oldValue===token&&event.newValue!==token&&token){
+      signOut();
+      status.textContent="This remembered session was cleared in another tab.";
+    }
+  });
   async function run(task,control){
     if(busy)return;
     busy=true;
@@ -372,8 +386,11 @@
       const credentials={username:el("adminUsername").value,password:password.value,setup:setup.value.trim().toLowerCase()};
       password.value="";setup.value="";
       const result=await request(setupNeeded?"admin-setup":"admin-login",credentials);
-      token=result.token;storage.write(token);
+      token=result.token;
+      const remember=Boolean(el("adminRememberMe")?.checked);
+      const persisted=storage.write(token,remember);
       await load();
+      if(remember&&!persisted)status.textContent="Signed in, but this browser blocked remembering your session.";
     },el("adminSignIn"));
   });
   el("adminSignOut").addEventListener("click",()=>void run(async()=>{await request("admin-logout");signOut();await showLogin();}));
