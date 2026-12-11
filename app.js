@@ -56,7 +56,7 @@ const deleteMessages={
  check:['Check-in removed','Your check-in history has been updated.','ripple','Delete this check-in?'],
  reflection:['Reflection deleted','Your other reflections remain.','paper','Delete this reflection permanently?']
 };
-function deletePrompt(type){const message=(deleteMessages[type]?.[3]||'Remove this entry?').replace(/permanently\s*/gi,'').replace(/This cannot be undone\./gi,'').trim();return message+(recoveryEnabled()?'\n\nThis saved record may be retained in the private Admin Trash Bin for recovery.':'');}
+function deletePrompt(type){const message=(deleteMessages[type]?.[3]||'Remove this entry?').replace(/permanently\s*/gi,'').replace(/This cannot be undone\./gi,'').trim();return message+'\n\nIf shared cloud recovery is enabled, this saved record will be retained in the private Admin Trash Bin and can be viewed or restored by administrators.';}
 
 const saveFeedback=(()=>{
  let source=null,seq=0,timer,box;const busy=new WeakSet();
@@ -173,30 +173,43 @@ const saveFeedback=(()=>{
 async function saveNewRecord(list,item,fields=[]){const draft=fields.map(id=>[$(id),$(id)?.value]);list.push(item);if(await saveState()===false){const i=list.indexOf(item);if(i>=0)list.splice(i,1);return false}for(const [el,v] of draft)if(el&&el.value===v)el.value='';return true}
 
 // Recoverable removal is an explicit, per-browser choice, not silent retention.
-const recoveryPreferenceKey="moncy-recoverable-removal-v1";
-function recoveryEnabled(){try{return localStorage.getItem(recoveryPreferenceKey)==="yes"}catch{return false}}
-function setRecoveryPreference(enabled){try{localStorage.setItem(recoveryPreferenceKey,enabled?"yes":"no");return true}catch{return false}}
-function syncRecoveryControl(){const control=document.getElementById("recoverableRemoval");if(control)control.checked=recoveryEnabled();}
-document.getElementById("recoverableRemoval")?.addEventListener("change",e=>{
- const control=e.currentTarget;
- if(control.checked&&!window.confirm("Enable recovery? Removed saved entries, including personal journal and health records, may be retained in the private Admin Trash Bin until restored or purged. Administrators can view them. Enable this only if you agree.")){control.checked=false;return;}
- if(!setRecoveryPreference(control.checked)){control.checked=false;toast("Could not save your recovery preference.");return;}
- toast(control.checked?"Recoverable removal enabled.":"Recovery disabled for future removals.");
+let cloudRecoveryEnabled=false;
+let cloudRecoveryReady=false;
+let recoveryRequestVersion=0;
+function recoveryEnabled(){return cloudRecoveryReady&&cloudRecoveryEnabled;}
+function syncRecoveryControl(){const control=document.getElementById("recoverableRemoval");if(control){control.checked=recoveryEnabled();control.disabled=!cloudRecoveryReady;}const label=document.getElementById("recoveryCloudStatus");if(label)label.textContent=cloudRecoveryReady?(cloudRecoveryEnabled?"Enabled across devices":"Disabled across devices"):"Checking cloud preference…";}
+async function refreshRecoveryPreference(){
+ if(!client)return;
+ const version=++recoveryRequestVersion;
+ try{const {data,error}=await client.rpc("moncy_get_recovery_policy");if(error)throw error;if(version!==recoveryRequestVersion)return;cloudRecoveryEnabled=data===true;cloudRecoveryReady=true;}
+ catch(error){if(version===recoveryRequestVersion){cloudRecoveryReady=false;console.error("Recovery preference unavailable",error);}}
+ syncRecoveryControl();
+}
+document.getElementById("recoverableRemoval")?.addEventListener("change",async e=>{
+ const control=e.currentTarget,enabled=control.checked;
+ if(enabled&&!window.confirm("Enable recovery for all devices? Removed saved entries, including personal journal and health records, may be retained in the private Admin Trash Bin until restored or purged. Administrators can view them.")){syncRecoveryControl();return;}
+ const version=++recoveryRequestVersion;control.disabled=true;
+ try{const {data,error}=await client.rpc("moncy_set_recovery_policy",{p_enabled:enabled});if(error)throw error;if(version===recoveryRequestVersion){cloudRecoveryEnabled=data===true;cloudRecoveryReady=true;}toast(enabled?"Cloud recovery enabled.":"Cloud recovery disabled for future removals.");}
+ catch(error){console.error("Recovery setting save failed",error);toast("Could not update the cloud recovery preference.");}
+ finally{syncRecoveryControl();}
 });
 syncRecoveryControl();
+window.addEventListener("focus",()=>void refreshRecoveryPreference());
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshRecoveryPreference();});
+window.addEventListener("moncy-cloud-ready",()=>void refreshRecoveryPreference());
 let saveEpoch=0;
 async function saveState(control){
  const op=saveFeedback.begin(control);const fail=()=>{saveFeedback.end(op,false);return false;};
  if(!client)return fail();
  stampNewRecords();const snapshot=JSON.parse(JSON.stringify(state));
- const epoch=saveEpoch,base=lastAppliedUpdatedAt, recoverable=recoveryEnabled();
+ const epoch=saveEpoch,base=lastAppliedUpdatedAt;
  saveQueue=saveQueue.then(async()=>{
    if(epoch!==saveEpoch)return fail();
    // Queued local saves may use the version returned by the previous local save.
    // A remote update between local snapshots is not silently overwritten.
    if(base!==lastAppliedUpdatedAt&&lastAppliedUpdatedAt!==lastLocalSaveVersion){saveEpoch++;toast("Data changed on another device. Please try again.");return fail();}
    saveInProgress=true;
-   const {data:updatedAt,error}=await client.rpc("moncy_save_wellness",{p_state:snapshot,p_expected:lastAppliedUpdatedAt,p_recoverable:recoverable});
+   const {data:updatedAt,error}=await client.rpc("moncy_save_wellness",{p_state:snapshot,p_expected:lastAppliedUpdatedAt,p_recoverable:true});
    saveInProgress=false;
    if(error||!updatedAt){
      console.error("Cloud save failed",error);saveEpoch++;
