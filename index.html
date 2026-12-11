@@ -843,6 +843,7 @@ body[data-skin="space"] #moncyAdmin{--ad-bg:#101626;--ad-side:#141d30;--ad-card:
     <label>Username<input id="adminUsername" autocomplete="username" minlength="3" maxlength="32" required></label>
     <label>Password<input type="password" id="adminLoginPassword" autocomplete="current-password" minlength="12" maxlength="128" required></label>
     <label id="adminSetupField" hidden>One-time setup code<input type="password" id="adminSetupCode" autocomplete="off" maxlength="32"></label>
+    <label class="admin-check" style="display:flex;align-items:center;gap:.55rem;font-weight:500"><input type="checkbox" id="adminRememberMe"> Remember me on this device</label><p class="muted">Use only on a trusted personal device. Your password is not saved by the website. You may need to sign in again when the session expires.</p>
     <button type="submit" class="btn primary" id="adminSignIn">Sign in</button>
   </form>
   <div id="adminWorkspace" hidden>
@@ -902,5 +903,5 @@ body[data-skin="space"] #moncyAdmin{--ad-bg:#101626;--ad-side:#141d30;--ad-card:
     </main>
   </div>
 </dialog>
-<script src="moncy-admin.js?v=trash-connected-20261211-1"></script>
+<script src="moncy-admin.js?v=remember-admin-20261211-1"></script>
 </body></html>
