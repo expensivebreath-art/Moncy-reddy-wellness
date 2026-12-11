@@ -69,8 +69,77 @@
     element.addEventListener("click",()=>void run(task,element));
     return element;
   }
+  // Dashboard navigation keeps the original forms and their unsaved values mounted.
+  const pageInfo={
+    overview:["Overview","Your wellness space at a glance."],
+    appearance:["Appearance","Personalize the welcome, quote, accent and opening animation."],
+    layout:["Home layout","Arrange the cards that appear on the home screen."],
+    notifications:["Notifications","Manage connected devices and test notification delivery."],
+    schedule:["Reminder schedule","Set reminder times, quiet hours and paused categories."],
+    activity:["Website activity","Review website opens and recent admin actions."],
+    revisions:["Revision history","Review published settings and restore an earlier revision."],
+    trash:["Trash Bin","Manage recoverable records when the original wellness integration is enabled."],
+    account:["Account security","Manage your administrator password and active sessions."]
+  };
+  let adminPage="overview";
+  const configPages=new Set(["appearance","layout","schedule"]);
+  function navigateAdmin(key){
+    if(!pageInfo[key]||!el("adminPageTitle"))return;
+    adminPage=key;
+    el("adminPageTitle").textContent=pageInfo[key][0];
+    el("adminPageSubtitle").textContent=pageInfo[key][1];
+    dialog.querySelectorAll("[data-admin-page]").forEach(node=>{node.hidden=node.dataset.adminPage!==key;});
+    dialog.querySelectorAll("[data-admin-nav]").forEach(node=>{
+      if(node.dataset.adminNav===key)node.setAttribute("aria-current","page");else node.removeAttribute("aria-current");
+    });
+    if(el("adminConfigActions"))el("adminConfigActions").hidden=!configPages.has(key);
+    el("adminConfiguration").hidden=!configPages.has(key);
+    const main=el("adminMain");if(main)main.scrollTop=0;
+    if(key==="trash")showTrashReadiness();
+  }
+  function showTrashReadiness(){
+    if(!el("adminTrashStatus"))return;
+    el("adminTrashStatus").textContent="Private storage exists in the original wellness database. Automatic capture and secure admin access are not yet connected.";
+    if(el("adminTrashCount"))el("adminTrashCount").textContent="";
+    el("adminTrashList")?.replaceChildren();
+    if(el("adminTrashPrev"))el("adminTrashPrev").disabled=true;
+    if(el("adminTrashNext"))el("adminTrashNext").disabled=true;
+  }
+  dialog.querySelectorAll("[data-admin-nav],[data-admin-jump]").forEach(node=>node.addEventListener("click",()=>navigateAdmin(node.dataset.adminNav||node.dataset.adminJump)));
+  el("adminTrashRefresh")?.addEventListener("click",showTrashReadiness);
+  function paintDashboard(data){
+    if(!el("adminKpiOpens"))return;
+    const days=Array.isArray(data.websiteOpens)?data.websiteOpens:null;
+    const set=(id,value)=>{const node=el(id);if(node)node.textContent=String(value);};
+    set("adminKpiOpens",days?days.reduce((sum,item)=>sum+Number(item.opens||0),0):"—");
+    set("adminKpiDevices",(data.devices||[]).filter(device=>device.enabled).length);
+    set("adminKpiRevision",data.revision??"—");
+    set("adminKpiTrash","Pending");
+    set("adminDashboardUser",data.username||"Administrator");
+    set("adminDeviceTotal",(data.devices||[]).length+" registered devices");
+    const graph=el("adminOpenChart");
+    if(graph){
+      graph.replaceChildren();
+      if(!days||!days.length){graph.append(row("p",days?"No opens recorded in this period.":"Activity unavailable.","muted"));}
+      else{
+        const max=Math.max(1,...days.map(day=>Number(day.opens)||0));
+        const format=new Intl.DateTimeFormat(undefined,{weekday:"short",timeZone:"Asia/Kolkata"});
+        for(const day of days){
+          const column=row("div",null,"admin-chart-column"),track=row("div",null,"admin-chart-track"),bar=row("div",null,"admin-chart-bar");
+          const count=Number(day.opens)||0;bar.style.height=(count/max*100)+"%";track.append(bar);
+          column.append(row("strong",String(count)),track,row("small",format.format(new Date(day.day+"T12:00:00Z"))));graph.append(column);
+        }
+      }
+    }
+    const recent=el("adminDashboardRecent");
+    if(recent){
+      const items=(data.activity||[]).slice(0,4);
+      recent.replaceChildren(...items.map(item=>{const li=row("li",null,"admin-dashboard-event");li.append(row("span",item.action),row("small",new Date(item.created_at).toLocaleString()));return li;}));
+      if(!items.length)recent.append(row("li","No admin activity recorded.","muted"));
+    }
+  }
   function signOut(){
-    token="";snapshot=null;storage.write("");
+    token="";snapshot=null;storage.write("");dialog.classList.remove("admin-authenticated");adminPage="overview";
     el("adminWorkspace").hidden=true;el("adminLogin").hidden=false;
   }
   async function run(task,control){
@@ -189,7 +258,7 @@
   }
   async function load(fill=true){
     snapshot=await request("admin-load");
-    el("adminLogin").hidden=true;el("adminWorkspace").hidden=false;
+    el("adminLogin").hidden=true;el("adminWorkspace").hidden=false;dialog.classList.add("admin-authenticated");paintDashboard(snapshot);navigateAdmin(adminPage);
     el("adminIdentity").textContent="Signed in as "+snapshot.username+" · Live revision "+snapshot.revision;
     if(fill)writeForm(snapshot.draft);
     devices(snapshot.devices);
@@ -220,6 +289,7 @@
     el("adminActivity").replaceChildren(...snapshot.activity.map(item=>row("li",item.action+" · "+new Date(item.created_at).toLocaleString())));
   }
   async function showLogin(){
+    dialog.classList.remove("admin-authenticated");
     el("adminWorkspace").hidden=true;el("adminLogin").hidden=false;
     const result=await request("admin-status");
     setupNeeded=result.setupNeeded;
