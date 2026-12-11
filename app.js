@@ -56,7 +56,7 @@ const deleteMessages={
  check:['Check-in removed','Your check-in history has been updated.','ripple','Delete this check-in?'],
  reflection:['Reflection deleted','Your other reflections remain.','paper','Delete this reflection permanently?']
 };
-function deletePrompt(type){const message=(deleteMessages[type]?.[3]||'Remove this entry?').replace(/permanently\s*/gi,'').replace(/This cannot be undone\./gi,'').trim();return message+'\n\nIf shared cloud recovery is enabled, this saved record will be retained in the private Admin Trash Bin and can be viewed or restored by administrators.';}
+function deletePrompt(type){const message=(deleteMessages[type]?.[3]||'Remove this entry?').replace(/permanently\s*/gi,'').replace(/This cannot be undone\./gi,'').trim();return message+(recoveryEnabled()?'\n\nSaved to Admin Trash Bin.':cloudRecoveryReady?'\n\nCloud recovery is off.':'\n\nCloud Trash Bin settings apply.');}
 
 const saveFeedback=(()=>{
  let source=null,seq=0,timer,box;const busy=new WeakSet();
