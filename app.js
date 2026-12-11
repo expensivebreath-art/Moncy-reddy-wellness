@@ -185,7 +185,9 @@ async function saveState(control){
    // A remote update between local snapshots is not silently overwritten.
    if(base!==lastAppliedUpdatedAt&&lastAppliedUpdatedAt!==lastLocalSaveVersion){saveEpoch++;toast("Data changed on another device. Please try again.");return fail();}
    saveInProgress=true;
+   const syncStarted=performance.now();
    const {data:updatedAt,error}=await client.rpc("moncy_save_wellness",{p_state:snapshot,p_expected:lastAppliedUpdatedAt,p_recoverable:true});
+   window.MoncyAnalytics?.sync(!error&&!!updatedAt,performance.now()-syncStarted);
    saveInProgress=false;
    if(error||!updatedAt){
      console.error("Cloud save failed",error);saveEpoch++;
