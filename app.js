@@ -212,7 +212,7 @@ async function start(){
   $('connectionTitle').textContent='Connecting to your shared space';
   try{await loadState();showApp()}catch(e){$('connectionTitle').textContent='Database setup needed';showAuth('Run supabase-setup.sql in the Supabase SQL Editor for this project, then refresh. Details: '+e.message)}
 }
-function switchView(id){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active-view',v.id===id));document.querySelectorAll('.nav-item[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===id));window.scrollTo({top:0,behavior:'smooth'})}
+function switchView(id){const commit=()=>{document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active-view',v.id===id));document.querySelectorAll('.nav-item[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===id));window.scrollTo({top:0,behavior:id==='journal'?'instant':'smooth'})};if(window.MoncyJournalTransition?.(id,commit))return;commit()}
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view)));document.querySelectorAll('[data-goto]').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.goto)));
 function switchHealthTab(tab){document.querySelectorAll('[data-health-tab]').forEach(b=>b.classList.toggle('active',b.dataset.healthTab===tab));document.querySelectorAll('.health-panel').forEach(p=>p.classList.toggle('hidden',p.id!=='health-'+tab));if(tab==='overview')$('health-overview').classList.remove('hidden')}
 document.querySelectorAll('[data-health-tab]').forEach(b=>b.addEventListener('click',()=>switchHealthTab(b.dataset.healthTab)));
