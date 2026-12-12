@@ -69,22 +69,18 @@ const sidebar=app.querySelector('.sidebar'),mainArea=app.querySelector('.main-ar
 function fitJournal(){
  const shown=journal.classList.contains('active-view')&&window.MoncyCloudReady&&ready&&!active&&welcomeResolved;
  document.body.classList.toggle('journal-full-view',!!shown);
+ document.documentElement.classList.toggle('journal-full-view',!!shown);
  if(!shown)return;
- const small=window.matchMedia('(max-width:720px)').matches,rect=sidebar?.getBoundingClientRect(),mainRect=mainArea?.getBoundingClientRect();
- const left=small?0:Math.max(0,Math.round(mainRect?.left||0));
- const right=small?0:Math.max(0,Math.round(window.innerWidth-(mainRect?.right||window.innerWidth)));
- const top=Math.max(0,Math.ceil(topbar?.getBoundingClientRect().bottom||0))+2;
- const bottom=small&&rect&&rect.top>0?Math.max(0,Math.round(window.innerHeight-rect.top+6)):small?80:0;
- document.body.style.setProperty('--journal-left',left+'px');
- document.body.style.setProperty('--journal-right',right+'px');
- document.body.style.setProperty('--journal-top',top+'px');
- document.body.style.setProperty('--journal-bottom',bottom+'px');
+ const small=window.matchMedia('(max-width:720px)').matches,rect=sidebar?.getBoundingClientRect(),appRect=app.getBoundingClientRect();
+ const bottom=small&&rect&&rect.height>0?Math.max(0,Math.min(150,Math.ceil(appRect.bottom-rect.top+6))):small?80:0;
+ const value=bottom+'px';
+ if(document.body.style.getPropertyValue('--journal-bottom')!==value)document.body.style.setProperty('--journal-bottom',value);
 }
 function syncFrame(){
  fitJournal();
  const open=journal.classList.contains('active-view')&&window.MoncyCloudReady&&ready&&!active&&welcomeResolved;
  if(open&&!wasOpen){
-   if(!frame.getAttribute('src'))frame.src='journal-hug38.html?v=hug38-4&mode=embedded';
+   if(!frame.getAttribute('src'))frame.src='journal-hug38.html?v=hug38-5&mode=embedded';
    else try{frame.contentWindow.MoncyJournalPage?.opened()}catch{}
  }
  wasOpen=open;
