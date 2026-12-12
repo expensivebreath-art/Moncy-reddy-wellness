@@ -66,8 +66,13 @@ function move(e){
  if(!stroke||e.pointerId!==stroke.id||!session)return;
  e.preventDefault();e.stopPropagation();const p=point(e,stroke.rect);
  if(stroke.erasing){eraseAt(...p,stroke.rect);return}
- const a=stroke.ink.points,l=a.length;if(l/2>=stroke.max)return;
+ let a=stroke.ink.points,l=a.length;
  if(Math.hypot((p[0]-a[l-2])*stroke.rect.width/1000,(p[1]-a[l-1])*stroke.rect.height/1000)<2)return;
+ if(l/2>=stroke.max){
+  if(stroke.max<4){bar.querySelector('[data-status]').textContent='Ink limit reached. Erase a stroke to make room.';return}
+  const simplified=[];for(let i=0;i+1<a.length;i+=4)simplified.push(a[i],a[i+1]);
+  simplified.push(a[l-2],a[l-1]);stroke.ink.points=a=simplified;
+ }
  a.push(...p);if(!raf)raf=requestAnimationFrame(()=>{raf=0;if(stroke?.el)stroke.el.setAttribute('points',coords(stroke.ink.points))})
 }
 function finish(e,cancel=false){
