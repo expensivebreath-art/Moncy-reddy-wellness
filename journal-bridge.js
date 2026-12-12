@@ -113,7 +113,7 @@ function fitJournal(){
  document.body.classList.toggle('journal-full-view',!!shown);
  document.documentElement.classList.toggle('journal-full-view',!!shown);
  if(!shown)writing=false;
- const editing=!!shown&&writing;
+ const editing=!!shown&&writing&&window.matchMedia('(max-width: 800px), (pointer: coarse)').matches;
  setWritingAppearance(editing);
  if(shown){
   const vv=window.visualViewport,unzoomed=vv&&Math.abs((vv.scale||1)-1)<.02;
