@@ -506,6 +506,16 @@ body[data-skin="space"] #moncyJournalTransition{background:radial-gradient(ellip
 @keyframes mjtStarlight{0%,54%{opacity:0}76%{opacity:.7}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){#moncyJournalTransition *{animation:none!important;transition:none!important}}
 
+/* During writing, use the actual journal paper as the root/canvas background, including the area behind native keyboard chrome. */
+html.journal-full-view.journal-writing,html.journal-full-view.journal-writing body,
+body.journal-full-view.journal-writing #appView,
+body.journal-full-view.journal-writing #appView>.main-area,
+body.journal-full-view.journal-writing #journal.active-view{
+ background:var(--journal-writing-paper,#fbefd9)!important;
+ background-image:none!important;
+}
+html.journal-full-view.journal-writing body::before,html.journal-full-view.journal-writing body::after,
+body.journal-full-view.journal-writing>.petal{opacity:0!important}
 </style></head>
 <body>
 <div id="moncyJournalTransition" aria-hidden="true">
@@ -1040,7 +1050,7 @@ body[data-skin="space"] #moncyAdmin{--ad-bg:#101626;--ad-side:#141d30;--ad-card:
 </dialog>
 <script src="moncy-analytics.js?v=intel-1"></script>
 <script src="moncy-admin-intelligence.js?v=connections-2"></script>
-<script src="journal-bridge.js?v=hug38-10"></script><script src="moncy-admin.js?v=hug38-2"></script>
+<script src="journal-bridge.js?v=hug38-11"></script><script src="moncy-admin.js?v=hug38-2"></script>
 <style id="admin-clean-ui">
 /* Admin-only design system. Main wellness skins and data are unchanged. */
 #moncyAdmin,body[data-skin="space"] #moncyAdmin{
