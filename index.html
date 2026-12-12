@@ -443,6 +443,15 @@ body:has(#appView[data-welcome-pending]:not(.hidden)) #authView.hidden{display:f
 #moncyMaintenanceGate p{line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
 #moncyMaintenanceAdmin{background:transparent;border:1px solid #b9979b;border-radius:999px;padding:9px 17px;color:inherit;font:inherit;cursor:pointer}
 @media(max-width:700px){#moncyJournalFrame{border-radius:0;height:calc(100dvh - 110px)}}
+</style><style>
+#wellnessViewAnchor{display:none!important}
+body.journal-full-view,html:has(body.journal-full-view){overflow:hidden!important;overscroll-behavior:none}
+body.journal-full-view #appView{height:100dvh!important;min-height:0!important;overflow:hidden}
+body.journal-full-view #appView>.main-area{padding:0!important;overflow:hidden!important;min-height:0}
+body.journal-full-view #appView>.main-area>.topbar{display:none!important}
+body.journal-full-view #journal.active-view{position:fixed!important;top:0;left:var(--journal-left,0px);right:0;bottom:var(--journal-bottom,0px);width:auto!important;height:auto!important;margin:0!important;padding:0!important;max-width:none!important;overflow:hidden;z-index:1}
+body.journal-full-view #moncyJournalFrame{display:block;width:100%!important;height:100%!important;min-height:0!important;border:0;border-radius:0!important;background:transparent}
+@media(max-width:720px){body.journal-full-view #journal.active-view{bottom:var(--journal-bottom,80px);left:0}}
 </style></head>
 <body>
 <div class="petal petal-a"></div><div class="petal petal-b"></div>
@@ -545,7 +554,7 @@ body:has(#appView[data-welcome-pending]:not(.hidden)) #authView.hidden{display:f
 <div class="setting-row data-transfer-row"><div><strong>Export your data</strong><p class="muted">Save a backup file that you can keep or move to another browser.</p></div><button type="button" class="btn soft small" id="exportWellnessData">Export backup</button></div>
 <div class="setting-row data-transfer-row"><div><strong>Import a backup</strong><p class="muted">Importing replaces the current data after confirmation.</p></div><button type="button" class="btn soft small" id="importWellnessData">Choose backup</button><input type="file" id="importWellnessDataFile" accept="application/json,.json" hidden></div>
 <div class="settings-subheading"><h3>Organized downloads</h3><p class="muted">Export all saved sections as an Excel workbook.</p></div><button type="button" class="btn soft small" id="exportWellnessExcel">Download Excel</button><br><button type="button" class="text-btn technical-flush" id="technicalFlush">technical flush</button><p class="small-note">Downloads a ZIP containing a PDF overview, Excel workbooks, media files, a complete JSON backup and this browser’s website activity. Nothing is deleted.</p><p id="recordsExportStatus" role="status" aria-live="polite"></p><div class="settings-subheading"><h3>Sync</h3></div><form id="sixDigitSyncForm" class="setting-row data-transfer-row"><label for="sixDigitSyncCode"><strong>Enter 6 digit code</strong><input id="sixDigitSyncCode" name="syncCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="••••••" aria-label="Enter 6 digit code"></label><button type="submit" class="btn primary small">Submit</button></form></article></section>
-      <footer>Made with gentleness for Moncy <span>♡</span> <button type="button" class="text-btn footer-credits" data-goto="credits">Built for Moncy · Request a feature ↗</button> </footer>
+      <footer id="wellnessViewAnchor" hidden aria-hidden="true"></footer>
   </section>
 
 
@@ -974,7 +983,7 @@ body[data-skin="space"] #moncyAdmin{--ad-bg:#101626;--ad-side:#141d30;--ad-card:
 </dialog>
 <script src="moncy-analytics.js?v=intel-1"></script>
 <script src="moncy-admin-intelligence.js?v=connections-2"></script>
-<script src="journal-bridge.js?v=hug38-2"></script><script src="moncy-admin.js?v=hug38-2"></script>
+<script src="journal-bridge.js?v=hug38-3"></script><script src="moncy-admin.js?v=hug38-2"></script>
 <style id="admin-clean-ui">
 /* Admin-only design system. Main wellness skins and data are unchanged. */
 #moncyAdmin,body[data-skin="space"] #moncyAdmin{
