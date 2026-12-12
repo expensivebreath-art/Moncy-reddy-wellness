@@ -461,8 +461,19 @@ body[data-skin="bloom"].journal-full-view{--journal-nav-bg:#321c29;--journal-nav
  body.journal-full-view .sidebar #nav{background:var(--journal-nav-bg)!important;border-color:var(--journal-nav-edge)!important;box-shadow:0 5px 18px #0003!important}
 }
 
+/* Immersive journal: the actual book receives the full available viewport. */
+body.journal-full-view #appView{display:block!important;margin:0!important;max-width:none!important}
+body.journal-full-view #appView>.sidebar,body.journal-full-view #appView>.main-area>.topbar{display:none!important}
+body.journal-full-view #appView>.main-area{padding:0!important;width:100%!important;height:100%!important;max-width:none!important}
+body.journal-full-view #journal.active-view{flex:1 1 0%;width:100%!important;min-height:0!important}
+#moncyJournalTransition{position:fixed;inset:0;z-index:10000;opacity:0;visibility:hidden;pointer-events:none;background:radial-gradient(ellipse at 50% 40%,#533648,#1d101d 75%);transition:opacity 420ms cubic-bezier(.22,.75,.25,1),visibility 0s linear 420ms}
+body[data-skin="space"] #moncyJournalTransition{background:radial-gradient(ellipse at 50% 35%,#26334e,#080d19 75%)}
+#moncyJournalTransition.is-covering{visibility:visible;opacity:1;pointer-events:auto;transition:opacity 240ms ease-in-out,visibility 0s}
+#moncyJournalTransition.is-revealing{visibility:visible;opacity:0;pointer-events:auto;transition:opacity 420ms cubic-bezier(.22,.75,.25,1)}
+@media(prefers-reduced-motion:reduce){#moncyJournalTransition{transition:none!important}}
 </style></head>
 <body>
+<div id="moncyJournalTransition" aria-hidden="true"></div>
 <div class="petal petal-a"></div><div class="petal petal-b"></div>
 <section id="authView" class="auth-wrap universe-launch" aria-labelledby="universeBrand">
   <p id="universeBrand" class="universe-brand">Moncy Reddy</p>
@@ -639,7 +650,7 @@ body[data-skin="bloom"].journal-full-view{--journal-nav-bg:#321c29;--journal-nav
     window.setTimeout(() => home.classList.remove('universe-arriving'), 900);
   }, { once: true });
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="records-core.js"></script><script src="activity-log.js"></script><script src="app.js?v=hug38-1"></script><script src="reminder-plan.js?v=2"></script><script src="sanctuary-content.js"></script><script src="extras.js?v=signature-20261211-2"></script><script src="sanctuary.js?v=trash-action-20261211-4"></script><script src="theme-delight.js"></script><script src="enhancements.js?v=trash-action-20261211-4"></script><script src="notifications.js?v=7"></script><script src="records-features.js"></script><script src="classic-updates.js?v=signature-20261211-2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="records-core.js"></script><script src="activity-log.js"></script><script src="app.js?v=hug38-7"></script><script src="reminder-plan.js?v=2"></script><script src="sanctuary-content.js"></script><script src="extras.js?v=signature-20261211-2"></script><script src="sanctuary.js?v=trash-action-20261211-4"></script><script src="theme-delight.js"></script><script src="enhancements.js?v=trash-action-20261211-4"></script><script src="notifications.js?v=7"></script><script src="records-features.js"></script><script src="classic-updates.js?v=signature-20261211-2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="premium.js"></script>
 <link rel="stylesheet" href="classic-updates.css?v=5"><script>
@@ -992,7 +1003,7 @@ body[data-skin="space"] #moncyAdmin{--ad-bg:#101626;--ad-side:#141d30;--ad-card:
 </dialog>
 <script src="moncy-analytics.js?v=intel-1"></script>
 <script src="moncy-admin-intelligence.js?v=connections-2"></script>
-<script src="journal-bridge.js?v=hug38-6"></script><script src="moncy-admin.js?v=hug38-2"></script>
+<script src="journal-bridge.js?v=hug38-7"></script><script src="moncy-admin.js?v=hug38-2"></script>
 <style id="admin-clean-ui">
 /* Admin-only design system. Main wellness skins and data are unchanged. */
 #moncyAdmin,body[data-skin="space"] #moncyAdmin{
