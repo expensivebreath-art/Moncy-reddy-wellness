@@ -629,7 +629,7 @@ body[data-skin=space] .journal-ink-toolbar button[aria-pressed=true],body[data-s
 .ink-sketch-entry span:nth-child(2){flex:1;display:grid;gap:4px}
 .ink-sketch-entry small{font:12px/1.35 var(--sans);opacity:.8}
 html.journal-inking .journal-quick-row,html.journal-inking .embedded-page-turns{pointer-events:none}
-html.journal-inking .shell{scroll-padding-bottom:210px;padding-bottom:220px!important}
+html.embedded-journal.journal-inking body[data-embedded-journal] .shell,html.journal-inking .shell{scroll-padding-bottom:210px;padding-bottom:220px!important}
 html.journal-inking .journal-swipe-note{display:none!important}
 html.journal-inking .page::after{animation:none!important}
 html.journal-inking .jc-halo{animation:none!important}
@@ -886,7 +886,7 @@ function drawerSync(){refreshTreasureCount();for(const b of $('inkSamples').quer
 $('stationery').onclick=()=>{if(turning)return;pendingTreasures=[];resetTreasureFeedback();drawerSync();$('stationeryDrawer').showModal();};
 $('closeStationery').onclick=$('doneStationery').onclick=()=>$('stationeryDrawer').close();
 $('startSketch').onclick=()=>{
- if(turning||ink.active())return;
+ if(turning||ink.active()||drag||mobileTouch)return;
  $('stationeryDrawer').close();document.activeElement?.blur();
  const page=$(editing?'leftPage':'rightPage');
  ink.start(page,leafStyle,markLeaf,()=>{suppressClickUntil=Date.now()+300;syncCompactTurns();rememberDraft();});
