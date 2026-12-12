@@ -174,13 +174,14 @@ async function saveNewRecord(list,item,fields=[]){const draft=fields.map(id=>[$(
 
 // Recoverable removal is an explicit, per-browser choice, not silent retention.
 let saveEpoch=0;
-async function saveState(control){
- const op=saveFeedback.begin(control);const fail=()=>{saveFeedback.end(op,false);return false;};
+async function saveState(control,options={}){
+ if(window.MoncyMaintenance?.active)return false;
+ const op=options.quiet?null:saveFeedback.begin(control);const fail=()=>{if(op)saveFeedback.end(op,false);return false;};
  if(!client)return fail();
  stampNewRecords();const snapshot=JSON.parse(JSON.stringify(state));
  const epoch=saveEpoch,base=lastAppliedUpdatedAt;
  saveQueue=saveQueue.then(async()=>{
-   if(epoch!==saveEpoch)return fail();
+   if(window.MoncyMaintenance?.active||epoch!==saveEpoch)return fail();
    // Queued local saves may use the version returned by the previous local save.
    // A remote update between local snapshots is not silently overwritten.
    if(base!==lastAppliedUpdatedAt&&lastAppliedUpdatedAt!==lastLocalSaveVersion){saveEpoch++;toast("Data changed on another device. Please try again.");return fail();}
@@ -198,7 +199,7 @@ async function saveState(control){
    lastAppliedUpdatedAt=updatedAt;lastLocalSaveVersion=updatedAt;rememberRecords();
    try{renderAll()}catch(error){console.error("Saved but render failed",error)}
    if(pendingRemoteUpdate){pendingRemoteUpdate=false;try{await refreshSharedState()}catch(e){console.error("Could not refresh shared data",e)}}
-   saveFeedback.end(op,true);return true;
+   if(op)saveFeedback.end(op,true);return true;
  }).catch(error=>{saveInProgress=false;saveEpoch++;console.error("Cloud save failed",error);return fail();});
  return saveQueue;
 }

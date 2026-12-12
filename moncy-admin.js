@@ -4,7 +4,7 @@
   const defaults={
     welcome:"Moncy darling, welcome to your inner universe.",
     quote:"You only need one honest line to remember how today felt.",
-    motion:"slow",accent:"",
+    motion:"slow",accent:"",hugTitle:"",hugBody:"",letterBody:"",letterMax:1,letterDays:0,letterEpoch:"1",burnMessage:"",maintenance:false,maintenanceMessage:"",
     order:["quote","health","mind"],hidden:[],paused:[],quietStart:"",quietEnd:"",
     times:{journal:["21:00"],hydration:["11:00","15:00","19:00"],checkin:["08:00","14:00","21:00"],sleep:["22:00"]}
   };
@@ -50,7 +50,7 @@
     return {...defaults,...input,times:{...defaults.times,...input.times}};
   }
   function apply(input){
-    const value=config(input),launch=el("authView"),message=launch.querySelector(".universe-loading p"),quote=launch.querySelector(".universe-quote");
+    const value=config(input);window.MoncyPublishedConfig=value;window.MoncyApplyJournalSettings?.(value);const launch=el("authView"),message=launch.querySelector(".universe-loading p"),quote=launch.querySelector(".universe-quote");
     message.textContent=value.welcome||defaults.welcome;
     if(value.quote)quote.textContent=value.quote;
     else quote.replaceChildren(...originalQuote.map(node=>node.cloneNode(true)));
@@ -63,7 +63,9 @@
     });
     for(const [key,node] of Object.entries(nodes))if(node)node.classList.toggle("admin-card-hidden",value.hidden.includes(key));
   }
-  request("site-config").then(value=>apply(value.published)).catch(()=>{});
+  let publicRevision=null,polling=false;
+  async function pollPublished(){if(polling)return;polling=true;try{const result=await request("site-config");if(publicRevision!==result.revision||!window.MoncyPublishedConfig){publicRevision=result.revision;apply(result.published);}}catch{if(!window.MoncyPublishedConfig)apply(defaults);}finally{polling=false;}}
+  void pollPublished();setInterval(pollPublished,15000);window.addEventListener("focus",pollPublished);document.addEventListener("visibilitychange",()=>{if(!document.hidden)void pollPublished();});
 
   function row(tag,text,className){
     const element=document.createElement(tag);
@@ -80,7 +82,7 @@
   // Dashboard navigation keeps the original forms and their unsaved values mounted.
   const pageInfo={
     overview:["Overview","Your wellness space at a glance."],
-    appearance:["Appearance","Personalize the welcome, quote, accent and opening animation."],
+    appearance:["Appearance","Personalize the journal, welcome, opening animation and maintenance mode."],
     layout:["Home layout","Arrange the cards that appear on the home screen."],
     notifications:["Notifications","Manage connected devices and test notification delivery."],
     schedule:["Reminder schedule","Set reminder times, quiet hours and paused categories."],
@@ -276,7 +278,8 @@
   const field=name=>form.elements.namedItem(name);
   function writeForm(input){
     const draft=config(input);
-    for(const key of ["welcome","quote","accent","motion","quietStart","quietEnd"])field(key).value=draft[key];
+    field("maintenance").checked=draft.maintenance===true;
+    for(const key of ["welcome","quote","accent","motion","quietStart","quietEnd","hugTitle","hugBody","letterBody","letterMax","letterDays","letterEpoch","burnMessage","maintenanceMessage"])field(key).value=draft[key];
     Object.keys(cardSelectors).forEach(key=>choice("hidden",key).checked=draft.hidden.includes(key));
     reminderKinds.forEach(key=>choice("paused",key).checked=draft.paused.includes(key));
     Object.keys(defaults.times).forEach(key=>field("times-"+key).value=draft.times[key].join(", "));
@@ -285,7 +288,9 @@
   function readForm(){
     const input={times:{},hidden:Object.keys(cardSelectors).filter(key=>choice("hidden",key).checked),
       paused:reminderKinds.filter(key=>choice("paused",key).checked),order:[...el("adminOrder").children].map(item=>item.dataset.key)};
-    for(const key of ["welcome","quote","accent","motion","quietStart","quietEnd"])input[key]=field(key).value.trim();
+    for(const key of ["welcome","quote","accent","motion","quietStart","quietEnd","hugTitle","hugBody","letterBody","letterEpoch","burnMessage","maintenanceMessage"])input[key]=field(key).value.trim();
+    input.maintenance=field("maintenance").checked;input.letterMax=Number(field("letterMax").value);input.letterDays=Number(field("letterDays").value);
+    if(!Number.isInteger(input.letterMax)||input.letterMax< -1||input.letterMax>1000||!Number.isInteger(input.letterDays)||input.letterDays<0||input.letterDays>365)throw new Error("Enter valid whole-number letter limits.");
     for(const key of Object.keys(defaults.times)){
       input.times[key]=field("times-"+key).value.split(",").map(value=>value.trim()).filter(Boolean);
       if(input.times[key].length>6||input.times[key].some(value=>!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)))
