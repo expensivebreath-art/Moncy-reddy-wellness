@@ -537,10 +537,11 @@ html.embedded-journal .journal-quick-row{position:sticky;top:0;z-index:26;backgr
  html.embedded-journal .page{min-height:max(260px,calc(100vh - 135px));min-height:max(260px,calc(100dvh - 135px))}
 }
 </style><style>.legacy-keepsakes{margin:12px 0;padding:10px;border:1px solid var(--rule);border-radius:9px;min-width:0;font:14px/1.5 var(--sans);color:var(--ink)}.legacy-keepsakes[hidden]{display:none!important}.legacy-keepsakes>p{font-size:12px;color:var(--muted);overflow-wrap:anywhere}.legacy-item{display:grid;gap:6px;margin-top:9px;min-width:0;overflow-wrap:anywhere}.legacy-item img,.legacy-item audio,.legacy-item video{width:100%;max-width:100%;height:auto}.legacy-item img,.legacy-item video{object-fit:contain;max-height:420px}.legacy-item small{color:var(--muted)}#leftPage[data-inline-edit=true] #oldVideosLegacy{display:none!important}</style><style>
-/* Match the browser canvas to the current paper and keep the writing controls inside the usable viewport. */
+/* Preserve the real journal page underneath an overlay keyboard; do not crop the scroll surface to the visible viewport. */
 html.embedded-journal.journal-writing,
 html.embedded-journal.journal-writing body{background:#fbefd9!important;background:var(--journal-writing-paper,#fbefd9)!important}
-html.embedded-journal.journal-writing .shell{height:100%;height:min(100%,var(--journal-keyboard-height,100%))!important;max-height:100%;scroll-padding-block:12px 20px}
+html.embedded-journal.journal-writing .shell{height:100%!important;max-height:100%;scroll-padding-top:calc(12px + var(--journal-keyboard-top,0px));scroll-padding-bottom:calc(20px + var(--journal-keyboard-overlap,0px))}
+html.embedded-journal.journal-writing #rightPage{padding-bottom:calc(25px + var(--journal-keyboard-overlap,0px))!important}
 html.embedded-journal.journal-writing .journal-quick-row,
 html.embedded-journal.journal-writing .embedded-page-turns{position:relative;top:auto!important}
 html.embedded-journal.journal-writing .shell{padding-bottom:max(20px,env(safe-area-inset-bottom))!important}
@@ -883,7 +884,7 @@ function showMemoryPeek(r){$('memoryPeekChapter').textContent=chapterOf(r.date);
 $('closeMemoryPeek').onclick=$('returnMemoryEdit').onclick=()=>$('memoryPeek').close();$('memoryPeek').addEventListener('close',()=>{pauseVoicePlayback();$('memoryPeekPhotos').replaceChildren();$('memoryPeekVoices').replaceChildren();$('memoryPeekVideos').replaceChildren();paintLegacy('memoryPeekVideos',null);});
 $('memoryMoment').onclick=()=>{if(turning)return;const all=sorted(),real=all.map((r,i)=>({r,i})).filter(v=>!v.r.sample),pool=real.length?real:all.map((r,i)=>({r,i}));if(!pool.length){ritualNotice('Write a little memory first.');return}const options=pool.filter(v=>book.dataset.view!=='archive'||v.i!==selected),choice=(options.length?options:pool)[Math.floor(Math.random()*(options.length||pool.length))];if(editing){showMemoryPeek(choice.r);return}if(book.dataset.view==='archive'&&choice.i===selected){ritualNotice('You are already on this memory.');return}flip('back',mobile.matches?book.dataset.view:'archive',()=>{selected=choice.i;renderArchive();setView('archive')});};
 function refreshJournal(){if(!bridge||dirty||editing||turning||drag||mobileTouch)return;const version=bridge.version?.();if(version!==undefined&&version===journalVersion)return;const next=readLatest();const current=sorted()[selected]?.id;records=next;selected=Math.max(0,sorted().findIndex(r=>r.id===current));renderArchive();}
-let writingFocusTimer=0,keyboardLayoutFrame=0;
+let writingFocusTimer=0,keyboardLayoutFrame=0,keyboardBottom=null,keyboardTop=0;
 function isWritingField(el){return !!el&&(el.id==='title'||el.id==='body')}
 function currentPaper(){const value=getComputedStyle(document.body).getPropertyValue('--paper').trim();return /^#[0-9a-f]{6}$/i.test(value)?value:document.body.dataset.skin==='space'?'#f3ede5':'#fbefd9'}
 function announceWriting(on){
@@ -896,7 +897,7 @@ function keepWritingVisible(){
  const field=document.activeElement,scroller=journalScroller();
  if(!isWritingField(field)||!scroller)return;
  const r=field.getBoundingClientRect(),v=scroller.getBoundingClientRect();
- const top=v.top+12,bottom=Math.min(v.bottom,innerHeight)-16,room=bottom-top;
+ const top=Math.max(v.top,keyboardTop)+12,bottom=Math.min(v.bottom,innerHeight,keyboardBottom??innerHeight)-16,room=bottom-top;
  if(room<=0)return;
  // A large textarea may exceed the visible height: keep its start accessible,
  // and let the native text editor handle caret scrolling within the field.
@@ -904,21 +905,29 @@ function keepWritingVisible(){
  else if(r.bottom>bottom)scroller.scrollTop+=r.bottom-bottom;
  else if(r.top<top)scroller.scrollTop+=r.top-top;
 }
-function setKeyboardViewport(height){
+function setKeyboardViewport(bottom,top=0){
  const root=document.documentElement;
  if(!root.classList.contains('embedded-journal'))return;
- const on=Number.isFinite(height)&&height>0;
+ const on=Number.isFinite(bottom)&&bottom>top;
  root.classList.toggle('journal-writing',on);
  if(on){
   root.style.setProperty('--journal-writing-paper',currentPaper());
-  const size=Math.round(height)+'px';
-  if(root.style.getPropertyValue('--journal-keyboard-height')!==size)root.style.setProperty('--journal-keyboard-height',size);
+  keyboardBottom=bottom;keyboardTop=Math.max(0,top);
+  updateKeyboardInsets();
   cancelAnimationFrame(keyboardLayoutFrame);keyboardLayoutFrame=requestAnimationFrame(keepWritingVisible);
  }else{
-  root.style.removeProperty('--journal-keyboard-height');root.style.removeProperty('--journal-writing-paper');
+  keyboardBottom=null;keyboardTop=0;
+  root.style.removeProperty('--journal-keyboard-top');root.style.removeProperty('--journal-keyboard-overlap');root.style.removeProperty('--journal-writing-paper');
   cancelAnimationFrame(keyboardLayoutFrame);
  }
 }
+function updateKeyboardInsets(){
+ if(keyboardBottom===null)return;
+ const root=document.documentElement,overlap=Math.max(0,Math.round(innerHeight-keyboardBottom));
+ root.style.setProperty('--journal-keyboard-top',Math.round(keyboardTop)+'px');
+ root.style.setProperty('--journal-keyboard-overlap',overlap+'px');
+}
+window.addEventListener('resize',()=>{if(keyboardBottom!==null){updateKeyboardInsets();cancelAnimationFrame(keyboardLayoutFrame);keyboardLayoutFrame=requestAnimationFrame(keepWritingVisible)}});
 document.addEventListener('focusin',e=>{clearTimeout(writingFocusTimer);if(isWritingField(e.target))announceWriting(true);else announceWriting(false)});
 document.addEventListener('focusout',()=>{clearTimeout(writingFocusTimer);writingFocusTimer=setTimeout(()=>announceWriting(isWritingField(document.activeElement)),100)});
 window.addEventListener('pagehide',()=>{clearTimeout(writingFocusTimer);announceWriting(false)});
