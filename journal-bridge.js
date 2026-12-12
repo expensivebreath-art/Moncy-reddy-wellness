@@ -83,17 +83,50 @@ function beginWelcome(){
  letterInfo={key,seen};welcomeLoading=true;app.inert=true;welcomeGate.hidden=false;welcomeGate.showModal();welcomeFrame.src='journal-hug38.html?v=hug38-2&mode=welcome';
  welcomeTimer=setTimeout(()=>{if(!welcomeCounted)finishWelcome()},15000);
 }
-window.MoncyJournalBridge={read,version,mutate,recoveryStatus,config:()=>copy(settings),skin:()=>document.body.dataset.skin==='space'?'space':'bloom',canShowWelcome,welcomeShown,finishWelcome,exitHome};
+window.MoncyJournalBridge={read,version,mutate,recoveryStatus,config:()=>copy(settings),skin:()=>document.body.dataset.skin==='space'?'space':'bloom',canShowWelcome,welcomeShown,finishWelcome,exitHome,writingFocus};
 welcomeGate.addEventListener('cancel',e=>{e.preventDefault();finishWelcome()});
 welcomeFrame.addEventListener('error',()=>{if(welcomeLoading)finishWelcome()});
 window.MoncyMaintenance={get active(){return active}};
 const veil=document.getElementById('moncyJournalTransition');
-let transitioning=false;
+let transitioning=false,writing=false,writingPaper='',previousThemeColor=null;
+const themeMeta=document.querySelector('meta[name="theme-color"]');
+function setWritingAppearance(on){
+ document.body.classList.toggle('journal-writing',on);
+ document.documentElement.classList.toggle('journal-writing',on);
+ if(on){
+  const color=writingPaper||(document.body.dataset.skin==='space'?'#f3ede5':'#fbefd9');
+  document.documentElement.style.setProperty('--journal-writing-paper',color);
+  if(themeMeta){if(previousThemeColor===null)previousThemeColor=themeMeta.getAttribute('content')||'';themeMeta.setAttribute('content',color);}
+ }else{
+  document.documentElement.style.removeProperty('--journal-writing-paper');
+  if(themeMeta&&previousThemeColor!==null){themeMeta.setAttribute('content',previousThemeColor);previousThemeColor=null;}
+ }
+}
+function writingFocus(source,on,color){
+ if(source!==frame.contentWindow||!journal.classList.contains('active-view')||active||!welcomeResolved)return false;
+ writing=!!on;
+ writingPaper=typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color.trim())?color.trim():'';
+ fitJournal();return true;
+}
 function fitJournal(){
  const shown=journal.classList.contains('active-view')&&window.MoncyCloudReady&&ready&&!active&&welcomeResolved;
  document.body.classList.toggle('journal-full-view',!!shown);
  document.documentElement.classList.toggle('journal-full-view',!!shown);
- if(shown){const vv=window.visualViewport;const height=vv&&Math.abs((vv.scale||1)-1)<.02?Math.min(window.innerHeight,vv.height):window.innerHeight;if(height>0)document.body.style.setProperty('--journal-viewport-height',Math.round(height)+'px');}else document.body.style.removeProperty('--journal-viewport-height');
+ if(!shown)writing=false;
+ const editing=!!shown&&writing;
+ setWritingAppearance(editing);
+ if(shown){
+  const vv=window.visualViewport,unzoomed=vv&&Math.abs((vv.scale||1)-1)<.02;
+  const layout=window.innerHeight,visible=unzoomed?Math.min(layout,vv.height):layout;
+  // Keep the iframe/paper backing at layout height while the keyboard overlays it.
+  // Only the inner scrollable area tracks the portion above the keyboard.
+  const height=editing?layout:visible;
+  if(height>0)document.body.style.setProperty('--journal-viewport-height',Math.round(height)+'px');
+  try{frame.contentWindow.MoncyJournalPage?.setKeyboardViewport(editing&&visible>0?Math.round(visible):null)}catch{}
+ }else{
+  document.body.style.removeProperty('--journal-viewport-height');
+  try{frame.contentWindow.MoncyJournalPage?.setKeyboardViewport(null)}catch{}
+ }
 }
 function exitHome(source){
  if(source!==frame.contentWindow||active||!journal.classList.contains('active-view'))return false;
@@ -128,7 +161,7 @@ function syncFrame(){
  fitJournal();
  const open=journal.classList.contains('active-view')&&window.MoncyCloudReady&&ready&&!active&&welcomeResolved;
  if(open&&!wasOpen){
-   if(!frame.getAttribute('src'))frame.src='journal-hug38.html?v=hug38-10&mode=embedded';
+   if(!frame.getAttribute('src'))frame.src='journal-hug38.html?v=hug38-11&mode=embedded';
    else try{frame.contentWindow.MoncyJournalPage?.opened()}catch{}
  }
  wasOpen=open;
