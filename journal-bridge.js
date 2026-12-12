@@ -3,7 +3,9 @@
 (()=>{
 'use strict';
 const journal=document.getElementById('journal'),frame=document.getElementById('moncyJournalFrame'),legacy=document.getElementById('moncyLegacyJournal'),gate=document.getElementById('moncyMaintenanceGate');
-let settings={},ready=false,active=false,wasOpen=false,mutating=false;
+let settings={},ready=false,verified=false,active=false,wasOpen=false,mutating=false;
+const app=document.getElementById('appView'),auth=document.getElementById('authView'),welcomeGate=document.getElementById('moncyWelcomeGate'),welcomeFrame=document.getElementById('moncyWelcomeFrame');
+let welcomeResolved=false,welcomeLoading=false,welcomeTimer=0,welcomeCounted=false,letterInfo=null;
 function copy(v){return JSON.parse(JSON.stringify(v))}
 function projection(r){
  const date=r.createdAt||r.at||r.date||'';
@@ -16,7 +18,7 @@ function read(){return window.MoncyCloudReady?copy((state.journal||[]).filter(r=
 function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
 async function recoveryStatus(){if(!window.MoncyCloudReady)return null;try{const {data,error}=await client.rpc('moncy_get_recovery_policy');return !error&&(data===true||data===false)?data:null}catch{return null}}
 async function mutate(action,r,previous,expectedRecovery){
- if(active||!window.MoncyCloudReady||mutating||!r||!['save','burn','bookmark'].includes(action))return false;
+ if(active||!welcomeResolved||!window.MoncyCloudReady||mutating||!r||!['save','burn','bookmark'].includes(action))return false;
  mutating=true;
  try{
   // Refresh first, so an edit or burn never silently overwrites a newer cloud record.
@@ -45,34 +47,51 @@ async function mutate(action,r,previous,expectedRecovery){
  }catch(e){console.warn('Journal cloud operation could not complete',e);return false}
  finally{mutating=false}
 }
-window.MoncyJournalBridge={read,mutate,recoveryStatus,config:()=>copy(settings),skin:()=>state.preferences?.skin||'bloom'};
+function canShowWelcome(source){return !active&&!welcomeResolved&&welcomeLoading&&verified&&source===welcomeFrame.contentWindow;}
+function finishWelcome(source){if(source&&source!==welcomeFrame.contentWindow)return;clearTimeout(welcomeTimer);welcomeResolved=true;welcomeLoading=false;if(welcomeGate.open)welcomeGate.close();welcomeGate.hidden=true;welcomeFrame.removeAttribute('src');app.removeAttribute('data-welcome-pending');app.inert=active;syncFrame();}
+function welcomeShown(source){if(!canShowWelcome(source)||welcomeCounted)return;clearTimeout(welcomeTimer);welcomeCounted=true;const {key,seen}=letterInfo;try{localStorage.setItem(key,JSON.stringify({count:seen.count+1,at:Date.now()}))}catch{}}
+function beginWelcome(){
+ if(welcomeResolved)return;
+ if(active){finishWelcome();return;}
+ if(!ready||!window.MoncyCloudReady||welcomeLoading)return;
+ if(!verified){finishWelcome();return;}
+ const max=Number.isSafeInteger(settings.letterMax)?settings.letterMax:1,days=Number.isSafeInteger(settings.letterDays)?settings.letterDays:0,key='moncy-wellness-letter-count-'+(settings.letterEpoch||'1');
+ let seen={count:0,at:0};try{const v=JSON.parse(localStorage.getItem(key)||'null');if(v&&Number.isFinite(v.count)&&Number.isFinite(v.at))seen=v}catch{}
+ if(max===0||(max!==-1&&seen.count>=max)||Date.now()-seen.at<days*86400000){finishWelcome();return;}
+ letterInfo={key,seen};welcomeLoading=true;app.inert=true;welcomeGate.hidden=false;welcomeGate.showModal();welcomeFrame.src='journal-hug38.html?v=hug38-2&mode=welcome';
+ welcomeTimer=setTimeout(()=>{if(!welcomeCounted)finishWelcome()},15000);
+}
+window.MoncyJournalBridge={read,mutate,recoveryStatus,config:()=>copy(settings),skin:()=>state.preferences?.skin||'bloom',canShowWelcome,welcomeShown,finishWelcome};
+welcomeGate.addEventListener('cancel',e=>{e.preventDefault();finishWelcome()});
+welcomeFrame.addEventListener('error',()=>{if(welcomeLoading)finishWelcome()});
 window.MoncyMaintenance={get active(){return active}};
 function syncFrame(){
- const open=journal.classList.contains('active-view')&&window.MoncyCloudReady&&ready&&!active;
+ const open=journal.classList.contains('active-view')&&window.MoncyCloudReady&&ready&&!active&&welcomeResolved;
  if(open&&!wasOpen){
-   if(!frame.getAttribute('src'))frame.src='journal-hug38.html?v=hug38-1';
+   if(!frame.getAttribute('src'))frame.src='journal-hug38.html?v=hug38-2';
    else try{frame.contentWindow.MoncyJournalPage?.opened()}catch{}
  }
  wasOpen=open;
 }
-function apply(next){
- settings=next||{};ready=true;active=settings.maintenance===true;
+function apply(next,confirmed=true){
+ settings=next||{};ready=true;verified=confirmed;active=settings.maintenance===true;
  gate.hidden=!active;
- const app=document.getElementById('appView'),auth=document.getElementById('authView');
- app.inert=active;auth.inert=active;
+ if(active&&!welcomeResolved)finishWelcome();
+ app.inert=active||!welcomeResolved;auth.inert=active;
  document.getElementById('moncyMaintenanceMessage').textContent=settings.maintenanceMessage||'A little care is being added to your space. Please come back shortly.';
  if(active){
   if(!gate.open&&!document.getElementById('moncyAdmin').open)gate.showModal();
  }else if(gate.open)gate.close();
- syncFrame();
+ beginWelcome();syncFrame();
 }
 window.MoncyApplyJournalSettings=apply;
-if(window.MoncyPublishedConfig)apply(window.MoncyPublishedConfig);
+if(window.MoncyPublishedConfig)apply(window.MoncyPublishedConfig,window.MoncyPublishedConfigVerified!==false);
 gate.addEventListener('cancel',e=>e.preventDefault());
 document.getElementById('moncyAdmin').addEventListener('close',()=>{if(active&&!gate.open)gate.showModal()});
 document.getElementById('moncyMaintenanceAdmin').addEventListener('click',()=>document.getElementById('openMoncyAdmin').click());
 new MutationObserver(syncFrame).observe(journal,{attributes:true,attributeFilter:['class']});
-window.addEventListener('moncy-cloud-ready',syncFrame);
+window.addEventListener('moncy-cloud-ready',()=>{beginWelcome();syncFrame()});
+if(window.MoncyCloudReady){beginWelcome();syncFrame();}
 window.addEventListener('focus',()=>{if(wasOpen)try{frame.contentWindow.MoncyJournalPage?.refresh()}catch{}});
 setInterval(()=>{if(wasOpen)try{frame.contentWindow.MoncyJournalPage?.refresh()}catch{}},15000);
 // Legacy markup remains mounted for existing modules, but is not visible.
