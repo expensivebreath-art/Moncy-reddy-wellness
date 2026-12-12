@@ -8,7 +8,7 @@ const today = () => new Date().toLocaleDateString('en-CA');
 const fmt = d => { if(!d) return ''; const date = new Date(`${d}T12:00:00`); return date.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}); };
 const blankState = () => ({periods:[],periodLogs:[],medications:[],water:{goal:2000,logs:[]},checkins:[],journal:[],planner:[],goals:[],favourites:[],letters:[],quickNotes:[],garden:[],comfortNotes:[],memories:[],profile:{photo:''},skills:{status:{},removed:[],custom:[],practice:{}},requests:[],sanctuary:{reflections:[],goodThings:[]},mindEntries:[],preferences:{appearance:'dark',skin:'bloom',themeCursors:{space:'galaxy',bloom:'petal'},notifications:{checkin:false,period:false,medication:false,hydration:false,journal:false,sleep:false}}});
 let cycleCalendarMonth = new Date(new Date().getFullYear(),new Date().getMonth(),1);
-let state = blankState(), lastAppliedUpdatedAt = null, saveQueue = Promise.resolve(), saveInProgress = false, pendingRemoteUpdate = false, selectedMood = 'Okay';
+let state = blankState(), confirmedState = null, lastAppliedUpdatedAt = null, saveQueue = Promise.resolve(), saveInProgress = false, pendingRemoteUpdate = false, selectedMood = 'Okay';
 const knownRecordIds=new Set();function recordKey(group,id){return group+':'+id}function rememberRecords(){for(const [group,items] of Object.entries(state)){if(Array.isArray(items))for(const item of items)if(item?.id)knownRecordIds.add(recordKey(group,item.id));}for(const item of state.water?.logs||[])if(item?.id)knownRecordIds.add(recordKey('water.logs',item.id));}function stampNewRecords(){for(const [group,items] of Object.entries(state)){if(!Array.isArray(items))continue;for(const item of items){if(!item?.id||knownRecordIds.has(recordKey(group,item.id)))continue;if(!item.createdAt&&!item.at)item.createdAt=new Date().toISOString();item.timeZone ||= Intl.DateTimeFormat().resolvedOptions().timeZone;}}for(const item of state.water?.logs||[])if(item?.id&&!knownRecordIds.has(recordKey('water.logs',item.id))){item.at ||= new Date().toISOString();item.timeZone ||= Intl.DateTimeFormat().resolvedOptions().timeZone;}}
 function toast(message){const t=$('toast');t.textContent=message;t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove('show'),2800)}
 document.getElementById('sixDigitSyncForm')?.addEventListener('submit',event=>{event.preventDefault();toast('Synced')});
@@ -19,13 +19,13 @@ async function loadState(){
   let {data,error}=await client.from('wellness_state').select('state,updated_at').eq('id',1).maybeSingle();
   if(error)throw error;
   if(!data){const {error:insertError}=await client.from('wellness_state').upsert({id:1,state:blankState(),updated_at:new Date().toISOString()},{onConflict:'id',ignoreDuplicates:true});if(insertError)throw insertError;({data,error}=await client.from('wellness_state').select('state,updated_at').eq('id',1).single());if(error)throw error;}
-  state=normalizeState(data?.state);rememberRecords();lastAppliedUpdatedAt=data?.updated_at||null;
+  state=normalizeState(data?.state);confirmedState=JSON.parse(JSON.stringify(state));rememberRecords();lastAppliedUpdatedAt=data?.updated_at||null;
 }
-async function refreshSharedState(){
+async function refreshSharedState(force=false){
   if(!client)return;
   const {data,error}=await client.from('wellness_state').select('state,updated_at').eq('id',1).maybeSingle();
   if(error)throw error;
-  if(data&&data.updated_at!==lastAppliedUpdatedAt){state=normalizeState(data.state);rememberRecords();lastAppliedUpdatedAt=data.updated_at;renderAll();applyMoodAmbience();applyAppearance(state.preferences?.appearance||'light');window.applyMoncySkin?.(state.preferences?.skin||'blush');window.applyThemeCursor?.();}
+  if(data&&(force||data.updated_at!==lastAppliedUpdatedAt)){state=normalizeState(data.state);confirmedState=JSON.parse(JSON.stringify(state));rememberRecords();lastAppliedUpdatedAt=data.updated_at;renderAll();applyMoodAmbience();applyAppearance(state.preferences?.appearance||'light');window.applyMoncySkin?.(state.preferences?.skin||'blush');window.applyThemeCursor?.();}
 }
 function subscribeSharedState(){
   if(!client)return;
@@ -34,7 +34,7 @@ function subscribeSharedState(){
     if(!row||!row.state)return;
     if(saveInProgress){pendingRemoteUpdate=true;return;}
     if(row.updated_at===lastAppliedUpdatedAt)return;
-    state=normalizeState(row.state);rememberRecords();lastAppliedUpdatedAt=row.updated_at||null;renderAll();applyMoodAmbience();applyAppearance(state.preferences?.appearance||'light');window.applyMoncySkin?.(state.preferences?.skin||'blush');window.applyThemeCursor?.();
+    state=normalizeState(row.state);confirmedState=JSON.parse(JSON.stringify(state));rememberRecords();lastAppliedUpdatedAt=row.updated_at||null;renderAll();applyMoodAmbience();applyAppearance(state.preferences?.appearance||'light');window.applyMoncySkin?.(state.preferences?.skin||'blush');window.applyThemeCursor?.();
   }).subscribe(status=>{const el=$('settingsStorageStatus');if(el)el.textContent=status==='SUBSCRIBED'?'Connected · Live sync':status==='CHANNEL_ERROR'?'Connection error':status==='TIMED_OUT'?'Connection timed out':'Connecting…';});
 }
 /* Theme-aware save feedback; only success after cloud confirmation. */
@@ -174,6 +174,10 @@ async function saveNewRecord(list,item,fields=[]){const draft=fields.map(id=>[$(
 
 // Recoverable removal is an explicit, per-browser choice, not silent retention.
 let saveEpoch=0;
+// Restore the last server-confirmed data even when the failed request left the revision unchanged.
+async function recoverFailedSave(){
+ try{await refreshSharedState(true);}catch(e){console.warn('Cloud refresh unavailable; showing last confirmed data',e);if(confirmedState){state=normalizeState(JSON.parse(JSON.stringify(confirmedState)));try{renderAll();applyMoodAmbience();applyAppearance(state.preferences?.appearance||'light');window.applyMoncySkin?.(state.preferences?.skin||'blush')}catch(err){console.warn('Recovery render failed',err)}}}
+}
 async function saveState(control,options={}){
  if(window.MoncyMaintenance?.active)return false;
  const op=options.quiet?null:saveFeedback.begin(control);const fail=()=>{if(op)saveFeedback.end(op,false);return false;};
@@ -184,7 +188,7 @@ async function saveState(control,options={}){
    if(window.MoncyMaintenance?.active||epoch!==saveEpoch)return fail();
    // Queued local saves may use the version returned by the previous local save.
    // A remote update between local snapshots is not silently overwritten.
-   if(base!==lastAppliedUpdatedAt&&lastAppliedUpdatedAt!==lastLocalSaveVersion){saveEpoch++;toast("Data changed on another device. Please try again.");return fail();}
+   if(base!==lastAppliedUpdatedAt&&lastAppliedUpdatedAt!==lastLocalSaveVersion){saveEpoch++;await recoverFailedSave();toast("Data changed on another device. Please try again.");return fail();}
    saveInProgress=true;
    const syncStarted=performance.now();
    const {data:updatedAt,error}=await client.rpc("moncy_save_wellness",{p_state:snapshot,p_expected:lastAppliedUpdatedAt,p_recoverable:true});
@@ -192,15 +196,15 @@ async function saveState(control,options={}){
    saveInProgress=false;
    if(error||!updatedAt){
      console.error("Cloud save failed",error);saveEpoch++;
-     try{await refreshSharedState()}catch(e){console.error("Cloud refresh failed",e)}
+     await recoverFailedSave();
      toast("Save could not complete. Check the latest entries and try again.");
      return fail();
    }
-   lastAppliedUpdatedAt=updatedAt;lastLocalSaveVersion=updatedAt;rememberRecords();
+   lastAppliedUpdatedAt=updatedAt;lastLocalSaveVersion=updatedAt;confirmedState=snapshot;rememberRecords();
    try{renderAll()}catch(error){console.error("Saved but render failed",error)}
    if(pendingRemoteUpdate){pendingRemoteUpdate=false;try{await refreshSharedState()}catch(e){console.error("Could not refresh shared data",e)}}
    if(op)saveFeedback.end(op,true);return true;
- }).catch(error=>{saveInProgress=false;saveEpoch++;console.error("Cloud save failed",error);return fail();});
+ }).catch(async error=>{saveInProgress=false;saveEpoch++;console.error("Cloud save failed",error);await recoverFailedSave();return fail();});
  return saveQueue;
 }
 let lastLocalSaveVersion=null;
@@ -218,7 +222,7 @@ function switchHealthTab(tab){document.querySelectorAll('[data-health-tab]').for
 document.querySelectorAll('[data-health-tab]').forEach(b=>b.addEventListener('click',()=>switchHealthTab(b.dataset.healthTab)));
 function waterToday(){return state.water.logs.filter(x=>x.date===today()).reduce((n,x)=>n+x.ml,0)}
 function renderWater(){const total=waterToday(),goal=Number(state.water.goal||2000),pct=Math.min(100,Math.round(total/goal*100));['waterTotal','waterBigTotal'].forEach(id=>$(id).textContent=total.toLocaleString());$('waterGoalLabel').textContent='Goal: '+goal+' ml';$('waterProgress').style.width=pct+'%';$('waterBigProgress').style.width=pct+'%';$('waterGoal').value=goal;$('waterHistory').innerHTML=state.water.logs.filter(x=>x.date===today()).slice().reverse().map(x=>entryHTML('+'+x.ml+' ml',new Date(x.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),`<button class="mini-btn danger" data-delete-water="${x.id}">Trash</button>`)).join('')||'<div class="empty-state">Your water log will appear here.</div>'}
-document.querySelectorAll('[data-water]').forEach(b=>b.addEventListener('click',async()=>{await saveNewRecord(state.water.logs,{id:crypto.randomUUID(),date:today(),ml:Number(b.dataset.water),at:new Date().toISOString()})}));$('saveWaterGoal').addEventListener('click',async()=>{const n=Number($('waterGoal').value);if(n<250||n>6000){toast('Choose a goal between 250 and 6000 ml.');return}const before=state.water.goal;state.water.goal=n;if(await saveState()===false)state.water.goal=before});
+document.querySelectorAll('[data-water]').forEach(b=>b.addEventListener('click',async()=>{await saveNewRecord(state.water.logs,{id:crypto.randomUUID(),date:today(),ml:Number(b.dataset.water),at:new Date().toISOString()})}));$('saveWaterGoal').addEventListener('click',async()=>{const n=Number($('waterGoal').value);if(n<250||n>6000){toast('Choose a goal between 250 and 6000 ml.');return}state.water.goal=n;await saveState()});
 function entryHTML(title,desc,actions=''){return `<div class="entry-item"><div><strong>${escapeHTML(title)}</strong><p>${escapeHTML(desc||'')}</p></div><div class="entry-actions">${actions}</div></div>`}
 function dateDiffDays(from,to=today()){const a=new Date(from+'T12:00:00'),b=new Date(to+'T12:00:00');return Math.floor((b-a)/86400000)}
 function periodStats(){const periods=state.periods.slice().filter(x=>x.start).sort((a,b)=>a.start.localeCompare(b.start));const latest=periods[periods.length-1];let cycle=Number(latest?.cycle)||28;if(periods.length>=2){const gaps=[];for(let i=1;i<periods.length;i++){const gap=dateDiffDays(periods[i-1].start,periods[i].start);if(gap>=15&&gap<=60)gaps.push(gap)}if(gaps.length)cycle=Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length)}const cycleDay=latest?Math.max(1,dateDiffDays(latest.start)+1):null;const next=latest?new Date(latest.start+'T12:00:00'):null;if(next)next.setDate(next.getDate()+cycle);return {periods,latest,cycle,cycleDay,next,nextText:next?next.toLocaleDateString('en-CA'):''}}
@@ -248,7 +252,7 @@ function renderMeds(){const meds=state.medications;$('medCount').textContent=med
 $('addMed').addEventListener('click',async()=>{const name=$('medName').value.trim(),dose=$('medDose').value.trim();if(!name||!dose){toast('Add a medicine name and its prescribed dose/notes.');return}await saveNewRecord(state.medications,{id:crypto.randomUUID(),name,dose,time:$('medTime').value,clock:$('medClock').value,instructions:$('medInstructions').value.trim(),logs:[]},['medName','medDose','medInstructions'])});
 function renderCheckins(){const list=state.checkins.slice().sort((a,b)=>b.date.localeCompare(a.date));const html=list.map(c=>entryHTML(`${fmt(c.date)} · ${c.mood}`,`Energy: ${c.energy||'—'} · Sleep: ${c.sleep||'—'} h · Stress: ${c.stress||'—'}${c.symptoms?' · Symptoms: '+c.symptoms:''}${c.notes?'\n'+c.notes:''}`,`<button class="mini-btn danger" data-delete-check="${c.id}">Trash</button>`)).join('')||'<div class="empty-state">Your check-ins will appear here.</div>';$('checkHistory').innerHTML=html;document.querySelectorAll('[data-mood]').forEach(b=>b.classList.toggle('selected',b.dataset.mood===selectedMood));}
 const moodSuggestions={Lovely:'Keep the good feeling going: take a short walk or write down one thing you appreciate.',Okay:'Try a two-minute stretch or a glass of water, then see how you feel.',Tired:'A small reset may help: rest your eyes, stretch gently, or take a quiet break.',Overwhelmed:'Pause for three slow breaths and choose just one small next step.',Low:'Be gentle with yourself: try a comforting song, sunlight, or a message to someone you trust.'};document.querySelectorAll('[data-mood]').forEach(b=>b.addEventListener('click',()=>{selectedMood=b.dataset.mood;document.querySelectorAll('[data-mood]').forEach(x=>x.classList.toggle('selected',x.dataset.mood===selectedMood));const suggestion=moodSuggestions[selectedMood];if(suggestion)toast(suggestion)}));
-async function saveCheckin(detailed){const item={id:crypto.randomUUID(),date:today(),mood:selectedMood,energy:detailed?$('energy').value:'',sleep:detailed?$('sleepHours').value:'',symptoms:detailed?$('checkSymptoms').value.trim():'',stress:detailed?$('stress').value:'',notes:detailed?$('checkNotes').value.trim():$('overviewCheckNote').value.trim()};const previous=state.checkins;state.checkins=previous.filter(x=>x.date!==today());state.checkins.push(item);if(await saveState()===false){state.checkins=previous;return;}renderCheckins();applyMoodAmbience()} $('saveOverviewCheck').addEventListener('click',()=>saveCheckin(false));$('saveDetailedCheck').addEventListener('click',()=>saveCheckin(true));
+async function saveCheckin(detailed){const item={id:crypto.randomUUID(),date:today(),mood:selectedMood,energy:detailed?$('energy').value:'',sleep:detailed?$('sleepHours').value:'',symptoms:detailed?$('checkSymptoms').value.trim():'',stress:detailed?$('stress').value:'',notes:detailed?$('checkNotes').value.trim():$('overviewCheckNote').value.trim()};const previous=state.checkins;state.checkins=previous.filter(x=>x.date!==today());state.checkins.push(item);if(await saveState()===false)return;renderCheckins();applyMoodAmbience()} $('saveOverviewCheck').addEventListener('click',()=>saveCheckin(false));$('saveDetailedCheck').addEventListener('click',()=>saveCheckin(true));
 function renderSimpleList(key,container,mapper){$(container).innerHTML=state[key].slice().reverse().map(mapper).join('')||"<div class=\"empty-state\">Nothing here yet. Add your first one whenever you're ready.</div>"}
 $('saveJournal').addEventListener('click',async()=>{const button=$('saveJournal');if(button.disabled)return;const title=$('journalTitle').value.trim(),body=$('journalBody').value.trim(),media=window.getJournalMediaPayload?.()||{},mood=$('journalMood')?.value||'',prompt=$('journalPrompt')?.value||'';if(!title&&!body&&!media.photos?.length&&!media.media?.length&&!media.audio&&!mood)return toast('Add a thought, mood, photo, or voice note first.');const item={id:crypto.randomUUID(),createdAt:new Date().toISOString(),timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,title:title||'A little reflection',body,date:today(),mood,prompt,photos:media.photos||[],media:media.media||[],audio:media.audio||'',location:media.location||''};button.disabled=true;state.journal.push(item);try{if(await saveState(button)===false){state.journal=state.journal.filter(x=>x.id!==item.id);return;}$('journalTitle').value='';$('journalBody').value='';$('journalMood').value='';$('journalPrompt').value='';window.resetJournalMedia?.();}finally{button.disabled=false;}});
 $('saveQuickNote').addEventListener('click',async()=>{const note=$('quickNote').value.trim();if(!note){toast('Write a quick thought first.');return}await saveNewRecord(state.quickNotes,{id:crypto.randomUUID(),note,date:today()},['quickNote'])});
