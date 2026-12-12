@@ -118,11 +118,17 @@ function fitJournal(){
  if(shown){
   const vv=window.visualViewport,unzoomed=vv&&Math.abs((vv.scale||1)-1)<.02;
   const layout=window.innerHeight,visible=unzoomed?Math.min(layout,vv.height):layout;
-  // Keep the iframe/paper backing at layout height while the keyboard overlays it.
-  // Only the inner scrollable area tracks the portion above the keyboard.
+  // Keep the actual diary at its layout height. On overlay keyboards the real
+  // paper, including its content, continues behind the native keyboard.
+  // The visual viewport is only used as a scroll/caret boundary, not a clip.
   const height=editing?layout:visible;
   if(height>0)document.body.style.setProperty('--journal-viewport-height',Math.round(height)+'px');
-  try{frame.contentWindow.MoncyJournalPage?.setKeyboardViewport(editing&&visible>0?Math.round(visible):null)}catch{}
+  try{
+   const rect=frame.getBoundingClientRect(),offset=unzoomed?(vv.offsetTop||0):0;
+   const top=Math.max(0,offset-rect.top);
+   const bottom=Math.min(height,offset+visible-rect.top);
+   frame.contentWindow.MoncyJournalPage?.setKeyboardViewport(editing&&bottom>top?Math.round(bottom):null,Math.round(top));
+  }catch{}
  }else{
   document.body.style.removeProperty('--journal-viewport-height');
   try{frame.contentWindow.MoncyJournalPage?.setKeyboardViewport(null)}catch{}
@@ -161,7 +167,7 @@ function syncFrame(){
  fitJournal();
  const open=journal.classList.contains('active-view')&&window.MoncyCloudReady&&ready&&!active&&welcomeResolved;
  if(open&&!wasOpen){
-   if(!frame.getAttribute('src'))frame.src='journal-hug38.html?v=hug38-11&mode=embedded';
+   if(!frame.getAttribute('src'))frame.src='journal-hug38.html?v=hug38-12&mode=embedded';
    else try{frame.contentWindow.MoncyJournalPage?.opened()}catch{}
  }
  wasOpen=open;
