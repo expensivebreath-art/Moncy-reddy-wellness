@@ -65,10 +65,22 @@ window.MoncyJournalBridge={read,mutate,recoveryStatus,config:()=>copy(settings),
 welcomeGate.addEventListener('cancel',e=>{e.preventDefault();finishWelcome()});
 welcomeFrame.addEventListener('error',()=>{if(welcomeLoading)finishWelcome()});
 window.MoncyMaintenance={get active(){return active}};
+const sidebar=app.querySelector('.sidebar'),mainArea=app.querySelector('.main-area');
+function fitJournal(){
+ const shown=journal.classList.contains('active-view')&&window.MoncyCloudReady&&ready&&!active&&welcomeResolved;
+ document.body.classList.toggle('journal-full-view',!!shown);
+ if(!shown)return;
+ const small=window.matchMedia('(max-width:720px)').matches,rect=sidebar?.getBoundingClientRect(),mainRect=mainArea?.getBoundingClientRect();
+ const left=small?0:Math.max(0,Math.round(mainRect?.left||0));
+ const bottom=small&&rect&&rect.top>0?Math.max(0,Math.round(window.innerHeight-rect.top+6)):small?80:0;
+ document.body.style.setProperty('--journal-left',left+'px');
+ document.body.style.setProperty('--journal-bottom',bottom+'px');
+}
 function syncFrame(){
+ fitJournal();
  const open=journal.classList.contains('active-view')&&window.MoncyCloudReady&&ready&&!active&&welcomeResolved;
  if(open&&!wasOpen){
-   if(!frame.getAttribute('src'))frame.src='journal-hug38.html?v=hug38-2';
+   if(!frame.getAttribute('src'))frame.src='journal-hug38.html?v=hug38-3&mode=embedded';
    else try{frame.contentWindow.MoncyJournalPage?.opened()}catch{}
  }
  wasOpen=open;
@@ -92,6 +104,9 @@ document.getElementById('moncyMaintenanceAdmin').addEventListener('click',()=>do
 new MutationObserver(syncFrame).observe(journal,{attributes:true,attributeFilter:['class']});
 window.addEventListener('moncy-cloud-ready',()=>{beginWelcome();syncFrame()});
 if(window.MoncyCloudReady){beginWelcome();syncFrame();}
+window.addEventListener('resize',fitJournal);
+window.visualViewport?.addEventListener('resize',fitJournal);
+if(typeof ResizeObserver!=='undefined'&&sidebar)new ResizeObserver(fitJournal).observe(sidebar);
 window.addEventListener('focus',()=>{if(wasOpen)try{frame.contentWindow.MoncyJournalPage?.refresh()}catch{}});
 setInterval(()=>{if(wasOpen)try{frame.contentWindow.MoncyJournalPage?.refresh()}catch{}},15000);
 // Legacy markup remains mounted for existing modules, but is not visible.
