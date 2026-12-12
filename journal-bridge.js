@@ -7,21 +7,43 @@ let settings={},ready=false,verified=false,active=false,wasOpen=false,mutating=f
 const app=document.getElementById('appView'),auth=document.getElementById('authView'),welcomeGate=document.getElementById('moncyWelcomeGate'),welcomeFrame=document.getElementById('moncyWelcomeFrame');
 let welcomeResolved=false,welcomeLoading=false,welcomeTimer=0,welcomeCounted=false,letterInfo=null;
 function copy(v){return JSON.parse(JSON.stringify(v))}
+// Keep older attachments in their original fields. Expose a read-only compatibility view.
+function legacyAttachments(r){
+ const list=[],seen=new Set();
+ function add(kind,src,name){if(typeof src!=='string'||!src)return;if(seen.has(src))return;seen.add(src);list.push({kind,src,name:typeof name==='string'?name:''});}
+ const allPhotos=Array.isArray(r.photos)?r.photos:[];
+ const editablePhotos=allPhotos.filter(p=>typeof p==='string'&&p.startsWith('data:image/')).slice(0,6);
+ for(const p of editablePhotos)seen.add(p);
+ for(const p of allPhotos){if(typeof p==='string')add('image',p);else if(p&&typeof p==='object')add('image',p.url||p.src,p.name);}
+ if(typeof r.photo==='string')add('image',r.photo);
+ if(typeof r.audio==='string')add('audio',r.audio);
+ for(const m of Array.isArray(r.media)?r.media:[]){if(!m||typeof m!=='object')continue;const kind=String(m.type||'').split('/')[0];add(['image','audio','video'].includes(kind)?kind:'file',m.url||m.src,m.name);}
+ const voiceItems=Array.isArray(r.voices)?r.voices:[];
+ const videoItems=Array.isArray(r.videos)?r.videos:[];
+ const voiceOK=v=>typeof v?.src==='string'&&v.src.length<=650000&&/^data:(?:audio\/[\w.+-]+|video\/(?:webm|mp4|ogg));base64,[A-Za-z0-9+/=]+$/i.test(v.src);
+ const videoOK=v=>typeof v?.src==='string'&&v.src.length<=820000&&/^data:video\/(?:webm|mp4|quicktime|ogg|3gpp);base64,[A-Za-z0-9+/=]+$/i.test(v.src)&&Number(v.seconds)>0&&Number(v.seconds)<=8.5;
+ const voices=voiceItems.filter(voiceOK).slice(0,3),videos=videoItems.filter(videoOK).slice(0,2);
+ for(const v of [...voices,...videos])seen.add(v.src);
+ for(const v of voiceItems)add('audio',v?.src||v?.url,v?.name);
+ for(const v of videoItems)add('video',v?.src||v?.url,v?.name);
+ return {photos:editablePhotos,voices,videos,legacy:list};
+}
 function projection(r){
  const date=r.createdAt||r.at||r.date||'';
- const photos=Array.isArray(r.photos)?r.photos.filter(p=>typeof p==='string'&&p.startsWith('data:image/')):[];
- const voices=Array.isArray(r.voices)?r.voices:[];
- const videos=Array.isArray(r.videos)?r.videos:[];
- return {id:String(r.id),title:r.title||'Untitled page',body:r.body||'',mood:r.mood||'',date,photos,voices,videos,leafStyle:r.leafStyle||null,sample:false};
+ const {photos,voices,videos,legacy}=legacyAttachments(r);
+ return {id:String(r.id),title:r.title||'Untitled page',body:r.body||'',mood:r.mood||'',date,photos,voices,videos,legacy,location:typeof r.location==='string'?r.location:'',leafStyle:r.leafStyle||null,sample:false};
 }
+function version(){return window.MoncyCloudReady?lastAppliedUpdatedAt:null}
 function read(){return window.MoncyCloudReady?copy((state.journal||[]).filter(r=>r&&r.id).map(projection)):[]}
 function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+function retainUneditable(raw,editable,next){const chosen=new Set(editable);return [...next,...(Array.isArray(raw)?raw.filter(v=>!chosen.has(v)):[])];}
 async function recoveryStatus(){if(!window.MoncyCloudReady)return null;try{const {data,error}=await client.rpc('moncy_get_recovery_policy');return !error&&(data===true||data===false)?data:null}catch{return null}}
 async function mutate(action,r,previous,expectedRecovery){
  if(active||!welcomeResolved||!window.MoncyCloudReady||mutating||!r||!['save','burn','bookmark'].includes(action))return false;
  mutating=true;
  try{
   // Refresh first, so an edit or burn never silently overwrites a newer cloud record.
+  await saveQueue;
   if(saveInProgress)return false;
   await refreshSharedState();
   if(active||saveInProgress)return false;
@@ -37,7 +59,7 @@ async function mutate(action,r,previous,expectedRecovery){
    const stamp=new Date().toISOString(),newItem=old?{...old}:{id:r.id,createdAt:stamp,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,date:today(),prompt:'',location:'',audio:'',media:[]};
    Object.assign(newItem,{title:r.title,body:r.body,mood:r.mood,photos:copy(r.photos||[]),voices:copy(r.voices||[]),videos:copy(r.videos||[]),leafStyle:copy(r.leafStyle),updatedAt:stamp});
    // Keep attachments the demo cannot display (legacy media, audio, location, and original dates).
-   if(old&&Array.isArray(old.photos)){const nonInline=old.photos.filter(p=>typeof p!=='string'||!p.startsWith('data:image/'));newItem.photos.push(...nonInline)}
+   if(old){const oldView=legacyAttachments(old);newItem.photos=retainUneditable(old.photos,oldView.photos,newItem.photos);newItem.voices=retainUneditable(old.voices,oldView.voices,newItem.voices);newItem.videos=retainUneditable(old.videos,oldView.videos,newItem.videos);}
    next=old?before.map(x=>x===old?newItem:x):[...before,newItem];
   }
   state.journal=next;
@@ -61,7 +83,7 @@ function beginWelcome(){
  letterInfo={key,seen};welcomeLoading=true;app.inert=true;welcomeGate.hidden=false;welcomeGate.showModal();welcomeFrame.src='journal-hug38.html?v=hug38-2&mode=welcome';
  welcomeTimer=setTimeout(()=>{if(!welcomeCounted)finishWelcome()},15000);
 }
-window.MoncyJournalBridge={read,mutate,recoveryStatus,config:()=>copy(settings),skin:()=>document.body.dataset.skin==='space'?'space':'bloom',canShowWelcome,welcomeShown,finishWelcome,exitHome};
+window.MoncyJournalBridge={read,version,mutate,recoveryStatus,config:()=>copy(settings),skin:()=>document.body.dataset.skin==='space'?'space':'bloom',canShowWelcome,welcomeShown,finishWelcome,exitHome};
 welcomeGate.addEventListener('cancel',e=>{e.preventDefault();finishWelcome()});
 welcomeFrame.addEventListener('error',()=>{if(welcomeLoading)finishWelcome()});
 window.MoncyMaintenance={get active(){return active}};
@@ -106,7 +128,7 @@ function syncFrame(){
  fitJournal();
  const open=journal.classList.contains('active-view')&&window.MoncyCloudReady&&ready&&!active&&welcomeResolved;
  if(open&&!wasOpen){
-   if(!frame.getAttribute('src'))frame.src='journal-hug38.html?v=hug38-9&mode=embedded';
+   if(!frame.getAttribute('src'))frame.src='journal-hug38.html?v=hug38-10&mode=embedded';
    else try{frame.contentWindow.MoncyJournalPage?.opened()}catch{}
  }
  wasOpen=open;
