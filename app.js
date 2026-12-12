@@ -181,7 +181,7 @@ async function saveState(control,options={}){
  stampNewRecords();const snapshot=JSON.parse(JSON.stringify(state));
  const epoch=saveEpoch,base=lastAppliedUpdatedAt;
  saveQueue=saveQueue.then(async()=>{
-   if(epoch!==saveEpoch)return fail();
+   if(window.MoncyMaintenance?.active||epoch!==saveEpoch)return fail();
    // Queued local saves may use the version returned by the previous local save.
    // A remote update between local snapshots is not silently overwritten.
    if(base!==lastAppliedUpdatedAt&&lastAppliedUpdatedAt!==lastLocalSaveVersion){saveEpoch++;toast("Data changed on another device. Please try again.");return fail();}
