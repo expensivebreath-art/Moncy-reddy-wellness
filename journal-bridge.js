@@ -61,26 +61,47 @@ function beginWelcome(){
  letterInfo={key,seen};welcomeLoading=true;app.inert=true;welcomeGate.hidden=false;welcomeGate.showModal();welcomeFrame.src='journal-hug38.html?v=hug38-2&mode=welcome';
  welcomeTimer=setTimeout(()=>{if(!welcomeCounted)finishWelcome()},15000);
 }
-window.MoncyJournalBridge={read,mutate,recoveryStatus,config:()=>copy(settings),skin:()=>document.body.dataset.skin==='space'?'space':'bloom',canShowWelcome,welcomeShown,finishWelcome};
+window.MoncyJournalBridge={read,mutate,recoveryStatus,config:()=>copy(settings),skin:()=>document.body.dataset.skin==='space'?'space':'bloom',canShowWelcome,welcomeShown,finishWelcome,exitHome};
 welcomeGate.addEventListener('cancel',e=>{e.preventDefault();finishWelcome()});
 welcomeFrame.addEventListener('error',()=>{if(welcomeLoading)finishWelcome()});
 window.MoncyMaintenance={get active(){return active}};
-const sidebar=app.querySelector('.sidebar'),mainArea=app.querySelector('.main-area'),topbar=mainArea.querySelector('.topbar');
+const veil=document.getElementById('moncyJournalTransition');
+let transitioning=false;
 function fitJournal(){
  const shown=journal.classList.contains('active-view')&&window.MoncyCloudReady&&ready&&!active&&welcomeResolved;
  document.body.classList.toggle('journal-full-view',!!shown);
  document.documentElement.classList.toggle('journal-full-view',!!shown);
- if(!shown)return;
- const small=window.matchMedia('(max-width:720px)').matches,rect=sidebar?.getBoundingClientRect(),appRect=app.getBoundingClientRect();
- const bottom=small&&rect&&rect.height>0?Math.max(0,Math.min(150,Math.ceil(appRect.bottom-rect.top+6))):small?80:0;
- const value=bottom+'px';
- if(document.body.style.getPropertyValue('--journal-bottom')!==value)document.body.style.setProperty('--journal-bottom',value);
 }
+function exitHome(source){
+ if(source!==frame.contentWindow||active||!journal.classList.contains('active-view'))return false;
+ switchView('home');return true;
+}
+window.MoncyJournalTransition=(id,commit)=>{
+ const inJournal=journal.classList.contains('active-view');
+ if(transitioning)return true;
+ if(!window.MoncyCloudReady||!ready||active||!welcomeResolved||inJournal===(id==='journal')||window.matchMedia('(prefers-reduced-motion:reduce)').matches)return false;
+ transitioning=true;
+ veil.classList.add('is-covering');
+ setTimeout(()=>{
+  let revealed=false,loadTimer=0;
+  function reveal(){
+   if(revealed)return;revealed=true;clearTimeout(loadTimer);frame.removeEventListener('load',reveal);
+   veil.classList.remove('is-covering');veil.classList.add('is-revealing');
+   setTimeout(()=>{veil.classList.remove('is-revealing');transitioning=false;if(id==='home'&&!active)app.querySelector('#nav [data-view="home"]')?.focus({preventScroll:true});},450);
+  }
+  if(active){reveal();return;}
+  const firstOpen=id==='journal'&&!frame.getAttribute('src');
+  if(firstOpen){frame.addEventListener('load',reveal,{once:true});loadTimer=setTimeout(reveal,1400);}
+  try{commit();syncFrame();}catch(err){console.warn('Journal navigation issue',err);reveal();return;}
+  if(!firstOpen)requestAnimationFrame(()=>requestAnimationFrame(reveal));
+ },250);
+ return true;
+};
 function syncFrame(){
  fitJournal();
  const open=journal.classList.contains('active-view')&&window.MoncyCloudReady&&ready&&!active&&welcomeResolved;
  if(open&&!wasOpen){
-   if(!frame.getAttribute('src'))frame.src='journal-hug38.html?v=hug38-6&mode=embedded';
+   if(!frame.getAttribute('src'))frame.src='journal-hug38.html?v=hug38-7&mode=embedded';
    else try{frame.contentWindow.MoncyJournalPage?.opened()}catch{}
  }
  wasOpen=open;
@@ -105,8 +126,6 @@ new MutationObserver(syncFrame).observe(journal,{attributes:true,attributeFilter
 window.addEventListener('moncy-cloud-ready',()=>{beginWelcome();syncFrame()});
 if(window.MoncyCloudReady){beginWelcome();syncFrame();}
 window.addEventListener('resize',fitJournal);
-window.visualViewport?.addEventListener('resize',fitJournal);
-if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(fitJournal);for(const el of [sidebar,topbar,mainArea])if(el)observer.observe(el);}
 new MutationObserver(()=>{if(wasOpen)try{frame.contentWindow.MoncyJournalPage?.setTheme(window.MoncyJournalBridge.skin())}catch{}}).observe(document.body,{attributes:true,attributeFilter:['data-skin']});
 window.addEventListener('focus',()=>{if(wasOpen)try{frame.contentWindow.MoncyJournalPage?.refresh()}catch{}});
 setInterval(()=>{if(wasOpen)try{frame.contentWindow.MoncyJournalPage?.refresh()}catch{}},15000);
