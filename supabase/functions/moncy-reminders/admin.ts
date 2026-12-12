@@ -94,6 +94,25 @@ export async function adminAction(body:any,api:any,reply:(body:unknown,status?:n
   if(sessionError)return reply({error:"Unable to verify the admin session."},503);
   if(!session||session.generation!==accountResult.data.generation||Date.parse(session.expires_at)<=Date.now())
     return reply({error:"Admin session expired. Sign in again."},401);
+  // Trash endpoints must remain below the verified admin session check.
+  if(action==="admin-trash-list"){
+    const page=Number.isSafeInteger(body.page)&&body.page>=0?Math.min(body.page,10000):0;
+    const size=25;
+    const {data,error,count}=await api.from("moncy_admin_trash")
+      .select("trash_id,record_path,deleted_at,source_project",{count:"exact"})
+      .order("deleted_at",{ascending:false}).order("trash_id",{ascending:false}).range(page*size,(page+1)*size-1);
+    if(error)return reply({error:"Trash Bin unavailable."},503);
+    return reply({items:data||[],count:count||0,page,size,restoreAvailable:false,automaticCapture:false});
+  }
+  if(action==="admin-trash-purge"){
+    if(body.confirm!==true||typeof body.id!=="string"||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.id))
+      return reply({error:"Confirm permanent deletion of this record."},400);
+    const {data,error}=await api.from("moncy_admin_trash").delete().eq("trash_id",body.id).select("trash_id").maybeSingle();
+    if(error)return reply({error:"Could not permanently remove record."},503);
+    if(!data)return reply({error:"Record not found."},404);
+    await log("Trash record permanently removed");
+    return reply({ok:true});
+  }
   if(action==="admin-logout"){
     const {error}=await api.from("moncy_admin_session").delete().eq("token_hash",tokenHash);
     return error?reply({error:"Could not sign out."},503):reply({ok:true});
