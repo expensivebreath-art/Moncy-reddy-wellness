@@ -446,7 +446,7 @@ body:has(#appView[data-welcome-pending]:not(.hidden)) #authView.hidden{display:f
 </style><style>
 #wellnessViewAnchor{display:none!important}
 body.journal-full-view,html.journal-full-view{width:100%;max-width:100%;overflow:hidden!important;overscroll-behavior:none}
-body.journal-full-view #appView{height:100vh;height:100dvh!important;min-height:0!important;width:100%;max-width:100%;overflow:hidden;box-sizing:border-box}
+body.journal-full-view #appView{height:100vh;height:100dvh;height:var(--journal-viewport-height,100dvh)!important;min-height:0!important;width:100%;max-width:100%;overflow:hidden;box-sizing:border-box}
 body.journal-full-view #appView>.main-area{display:flex!important;flex-direction:column;align-items:stretch;position:relative;min-width:0!important;width:100%!important;max-width:100%!important;height:100%;min-height:0!important;padding:0!important;overflow:hidden!important;box-sizing:border-box}
 body.journal-full-view #appView>.main-area>.topbar{position:relative;flex:0 0 auto;z-index:2;display:flex!important;min-width:0;margin:0!important;padding:8px clamp(12px,3vw,30px)!important;min-height:56px;gap:8px;background:transparent!important}
 body.journal-full-view #journal.active-view{position:relative!important;inset:auto!important;flex:1 1 0%;display:block!important;min-width:0!important;width:100%!important;max-width:100%!important;min-height:0!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important;animation:none!important;filter:none!important;overflow:hidden;box-sizing:border-box}
@@ -1040,7 +1040,7 @@ body[data-skin="space"] #moncyAdmin{--ad-bg:#101626;--ad-side:#141d30;--ad-card:
 </dialog>
 <script src="moncy-analytics.js?v=intel-1"></script>
 <script src="moncy-admin-intelligence.js?v=connections-2"></script>
-<script src="journal-bridge.js?v=hug38-8"></script><script src="moncy-admin.js?v=hug38-2"></script>
+<script src="journal-bridge.js?v=hug38-9"></script><script src="moncy-admin.js?v=hug38-2"></script>
 <style id="admin-clean-ui">
 /* Admin-only design system. Main wellness skins and data are unchanged. */
 #moncyAdmin,body[data-skin="space"] #moncyAdmin{
