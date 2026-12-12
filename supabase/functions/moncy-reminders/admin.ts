@@ -34,7 +34,12 @@ function configFrom(input: any) {
   const quietEnd=clock.test(input.quietEnd||"")?input.quietEnd:"";
   return {welcome:clean(input.welcome,120),quote:clean(input.quote,240),accent:clean(input.accent,7).match(/^#[0-9a-f]{6}$/i)?.[0]||"",
     motion:["slow","subtle","still"].includes(input.motion)?input.motion:"slow",
-    order:homeOrder,hidden,paused,times,quietStart,quietEnd};
+    order:homeOrder,hidden,paused,times,quietStart,quietEnd,
+    hugTitle:clean(input.hugTitle,160),hugBody:clean(input.hugBody,1200),letterBody:clean(input.letterBody,8000),
+    letterMax:Number.isSafeInteger(input.letterMax)&&input.letterMax>=-1&&input.letterMax<=1000?input.letterMax:1,
+    letterDays:Number.isSafeInteger(input.letterDays)&&input.letterDays>=0&&input.letterDays<=365?input.letterDays:0,
+    letterEpoch:clean(input.letterEpoch,64)||"1",burnMessage:clean(input.burnMessage,600),
+    maintenance:input.maintenance===true,maintenanceMessage:clean(input.maintenanceMessage,500)};
 }
 
 export async function adminAction(body:any,api:any,reply:(body:unknown,status?:number)=>Response,
@@ -127,11 +132,16 @@ export async function adminAction(body:any,api:any,reply:(body:unknown,status?:n
 
   if(["admin-draft","admin-publish","admin-restore"].includes(action)){
     if(!Number.isSafeInteger(body.revision)||body.revision<0)return reply({error:"Invalid settings revision."},400);
-    let cleaned=configFrom(body.config);
+    const {data:current,error:currentError}=await api.from("moncy_site_settings").select("draft,published").eq("id",1).eq("revision",body.revision).maybeSingle();
+    if(currentError||!current)return reply({error:"The settings changed. Reload Admin and try again."},409);
+    const extensions=["hugTitle","hugBody","letterBody","letterMax","letterDays","letterEpoch","burnMessage","maintenance","maintenanceMessage"];
+    const raw=body.config&&typeof body.config==="object"?{...body.config}:null;
+    if(raw)for(const key of extensions)if(!Object.hasOwn(raw,key))raw[key]=(action==="admin-draft"?current.draft:current.published)?.[key];
+    let cleaned=configFrom(raw);
     if(action==="admin-restore"){
       const result=await api.from("moncy_site_revision").select("config").eq("revision",body.restore).maybeSingle();
       if(result.error||!result.data)return reply({error:"Revision unavailable."},404);
-      cleaned=result.data.config;
+      cleaned=configFrom({...result.data.config,maintenance:current.published?.maintenance,maintenanceMessage:current.published?.maintenanceMessage});
     }
     if(!cleaned)return reply({error:"Invalid site settings."},400);
     const update=action==="admin-draft"?{draft:cleaned}:{draft:cleaned,published:cleaned,revision:body.revision+1};
