@@ -14,7 +14,8 @@ function projection(r){
 }
 function read(){return window.MoncyCloudReady?copy((state.journal||[]).filter(r=>r&&r.id).map(projection)):[]}
 function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
-async function mutate(action,r,previous){
+async function recoveryStatus(){if(!window.MoncyCloudReady)return null;try{const {data,error}=await client.rpc('moncy_get_recovery_policy');return !error&&(data===true||data===false)?data:null}catch{return null}}
+async function mutate(action,r,previous,expectedRecovery){
  if(active||!window.MoncyCloudReady||mutating||!r||!['save','burn','bookmark'].includes(action))return false;
  mutating=true;
  try{
@@ -22,15 +23,11 @@ async function mutate(action,r,previous){
   if(saveInProgress)return false;
   await refreshSharedState();
   if(active||saveInProgress)return false;
+  if(action==='burn'){const policy=await recoveryStatus();if(policy===null||policy!==expectedRecovery)return false;}
+  if(active||saveInProgress)return false;
   const before=state.journal||[],old=before.find(x=>String(x.id)===r.id);
   if(previous?!old||!same(projection(old),previous):!!old)return false;
   if(action!=='save'&&!old)return false;
-  if(action==='burn'){
-   const {data,error}=await client.rpc('moncy_get_recovery_policy');
-   if(error)return false;
-   if(data!==true&&data!==false)return false;
-   // The writer sees a permanent, non-editable retention disclosure in the dialog.
-  }
   let next;
   if(action==='burn')next=before.filter(x=>String(x.id)!==r.id);
   else if(action==='bookmark')next=before.map(x=>x===old?{...x,leafStyle:copy(r.leafStyle)}:x);
@@ -48,7 +45,7 @@ async function mutate(action,r,previous){
  }catch(e){console.warn('Journal cloud operation could not complete',e);return false}
  finally{mutating=false}
 }
-window.MoncyJournalBridge={read,mutate,config:()=>copy(settings),skin:()=>state.preferences?.skin||'bloom'};
+window.MoncyJournalBridge={read,mutate,recoveryStatus,config:()=>copy(settings),skin:()=>state.preferences?.skin||'bloom'};
 window.MoncyMaintenance={get active(){return active}};
 function syncFrame(){
  const open=journal.classList.contains('active-view')&&window.MoncyCloudReady&&ready&&!active;
@@ -64,11 +61,15 @@ function apply(next){
  const app=document.getElementById('appView'),auth=document.getElementById('authView');
  app.inert=active;auth.inert=active;
  document.getElementById('moncyMaintenanceMessage').textContent=settings.maintenanceMessage||'A little care is being added to your space. Please come back shortly.';
- if(active){for(const d of document.querySelectorAll('dialog[open]'))if(d.id!=='moncyAdmin')d.close();}
+ if(active){
+  if(!gate.open&&!document.getElementById('moncyAdmin').open)gate.showModal();
+ }else if(gate.open)gate.close();
  syncFrame();
 }
 window.MoncyApplyJournalSettings=apply;
 if(window.MoncyPublishedConfig)apply(window.MoncyPublishedConfig);
+gate.addEventListener('cancel',e=>e.preventDefault());
+document.getElementById('moncyAdmin').addEventListener('close',()=>{if(active&&!gate.open)gate.showModal()});
 document.getElementById('moncyMaintenanceAdmin').addEventListener('click',()=>document.getElementById('openMoncyAdmin').click());
 new MutationObserver(syncFrame).observe(journal,{attributes:true,attributeFilter:['class']});
 window.addEventListener('moncy-cloud-ready',syncFrame);
