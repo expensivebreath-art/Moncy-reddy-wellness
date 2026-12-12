@@ -49,8 +49,8 @@
   function config(input={}){
     return {...defaults,...input,times:{...defaults.times,...input.times}};
   }
-  function apply(input){
-    const value=config(input);window.MoncyPublishedConfig=value;window.MoncyApplyJournalSettings?.(value);const launch=el("authView"),message=launch.querySelector(".universe-loading p"),quote=launch.querySelector(".universe-quote");
+  function apply(input,verified=true){
+    const value=config(input);window.MoncyPublishedConfig=value;window.MoncyPublishedConfigVerified=verified;window.MoncyApplyJournalSettings?.(value,verified);const launch=el("authView"),message=launch.querySelector(".universe-loading p"),quote=launch.querySelector(".universe-quote");
     message.textContent=value.welcome||defaults.welcome;
     if(value.quote)quote.textContent=value.quote;
     else quote.replaceChildren(...originalQuote.map(node=>node.cloneNode(true)));
@@ -64,7 +64,7 @@
     for(const [key,node] of Object.entries(nodes))if(node)node.classList.toggle("admin-card-hidden",value.hidden.includes(key));
   }
   let publicRevision=null,polling=false;
-  async function pollPublished(){if(polling)return;polling=true;try{const result=await request("site-config");if(publicRevision!==result.revision||!window.MoncyPublishedConfig){publicRevision=result.revision;apply(result.published);}}catch{if(!window.MoncyPublishedConfig)apply(defaults);}finally{polling=false;}}
+  async function pollPublished(){if(polling)return;polling=true;try{const result=await request("site-config");if(publicRevision!==result.revision||!window.MoncyPublishedConfig||window.MoncyPublishedConfigVerified===false){publicRevision=result.revision;apply(result.published);}}catch{if(!window.MoncyPublishedConfig)apply(defaults,false);}finally{polling=false;}}
   void pollPublished();setInterval(pollPublished,15000);window.addEventListener("focus",pollPublished);document.addEventListener("visibilitychange",()=>{if(!document.hidden)void pollPublished();});
 
   function row(tag,text,className){
