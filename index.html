@@ -915,4 +915,64 @@ body[data-skin="space"] #moncyAdmin{--ad-bg:#101626;--ad-side:#141d30;--ad-card:
 <script src="moncy-analytics.js?v=intel-1"></script>
 <script src="moncy-admin-intelligence.js?v=connections-2"></script>
 <script src="moncy-admin.js?v=intel-1"></script>
+<style id="admin-clean-ui">
+/* Admin-only design system. Main wellness skins and data are unchanged. */
+#moncyAdmin,body[data-skin="space"] #moncyAdmin{
+  --ad-bg:#121316;--ad-side:#18191d;--ad-card:#1c1e23;--ad-hover:#272a30;
+  --ad-line:#34373e;--ad-ink:#f1f2f4;--ad-muted:#aeb3bd;--ad-accent:#d1d8e3;
+  --ad-active:#2d333d;--ad-button:#e2e7ef;--ad-button-ink:#181b20;
+  --paper:var(--ad-bg);--ink:var(--ad-ink);--line:var(--ad-line);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  font-size:14px;font-weight:400;line-height:1.55;letter-spacing:normal;
+  border-radius:12px;box-shadow:0 20px 65px #0008;
+}
+#moncyAdmin :where(h1,h2,h3,h4,h5,h6,p,span,strong,small,label,summary,legend,button,input,textarea,select,a,li,div){font-family:inherit;letter-spacing:normal}
+#moncyAdmin :is(h1,h2,h3,h4,h5,h6){font-family:inherit;font-style:normal;font-weight:650;line-height:1.3;letter-spacing:-.025em;text-transform:none}
+#moncyAdmin :is(button,input,select,textarea,.btn){font-family:inherit;font-size:13px;font-style:normal;font-weight:500;letter-spacing:normal;text-transform:none}
+#moncyAdmin :is(input,textarea,select){font-size:14px}
+#moncyAdmin .admin-topbar{height:4.6rem;background:var(--ad-side)}
+#moncyAdmin .admin-brand h2{font-size:17px;font-weight:650}
+#moncyAdmin .admin-brand>svg,#moncyAdmin .admin-kpi-icon,#moncyAdmin .admin-login-icon{border-radius:9px;background:var(--ad-hover);color:var(--ad-accent)}
+#moncyAdmin .admin-eyebrow,#moncyAdmin .admin-nav-label{font-size:10px;letter-spacing:.09em;font-weight:600;color:var(--ad-muted)}
+#moncyAdmin .admin-nav-button{font-size:13px;font-weight:500;border-radius:7px;gap:10px}
+#moncyAdmin .admin-nav-button[aria-current="page"]{font-weight:600;color:var(--ad-ink);border-color:transparent;background:var(--ad-active)}
+#moncyAdmin .admin-nav-button svg{color:var(--ad-muted)}
+#moncyAdmin .admin-page-head h3{font-size:26px;font-weight:650;letter-spacing:-.035em}
+#moncyAdmin .muted{color:var(--ad-muted);font-size:12px;font-weight:400;line-height:1.55}
+#moncyAdmin .admin-welcome{min-height:0;padding:20px;background:var(--ad-card);border-radius:10px}
+#moncyAdmin .admin-welcome h3{font-size:24px}
+#moncyAdmin .admin-welcome-moon{display:none}
+#moncyAdmin :is(.admin-panel,.admin-kpi,.intel-metric,.admin-device,.admin-trash-card){border-radius:10px;background:var(--ad-card);border:1px solid var(--ad-line);box-shadow:none}
+#moncyAdmin :is(.admin-panel h4,.admin-panel summary){font-size:14px;font-weight:600}
+#moncyAdmin :is(.admin-kpi strong,.intel-metric strong){font-variant-numeric:tabular-nums;letter-spacing:-.035em;font-weight:650;color:var(--ad-ink)}
+#moncyAdmin .admin-kpi span{font-size:12px;font-weight:550}
+#moncyAdmin .admin-kpi small{font-size:11px;color:var(--ad-muted)}
+#moncyAdmin :is(.btn,.admin-quick,select,input:not([type="checkbox"]),textarea){border-radius:7px}
+#moncyAdmin .btn.soft,#moncyAdmin .btn.soft.small{background:var(--ad-card)!important;color:var(--ad-ink)!important;border-color:var(--ad-line)!important}
+#moncyAdmin .btn.soft:hover,#moncyAdmin .admin-quick:hover{background:var(--ad-hover)!important}
+#moncyAdmin .intel-root .admin-panel{margin:0}
+#moncyAdmin .intel-metric{padding:14px}
+#moncyAdmin .intel-line{border-color:var(--ad-line);font-size:13px}
+#moncyAdmin .intel-track{background:var(--ad-hover)}
+#moncyAdmin .intel-fill,#moncyAdmin .admin-chart-bar,#moncyAdmin .intel-cell{background:#aab7cf}
+#moncyAdmin .intel-sync-fill{background:#82c6a1}
+#moncyAdmin .intel-live{color:#93d3ad}
+#moncyAdmin .intel-session-active{border-color:#3d6250!important}
+#moncyAdmin .intel-session-icon{background:var(--ad-hover);color:var(--ad-accent);border-radius:8px}
+#moncyAdmin .intel-session-right small{font-size:11px;font-variant-numeric:tabular-nums}
+#moncyAdmin .intel-status{font-size:11px}
+#moncyAdmin .intel-day-heading{font-size:12px;font-weight:600;color:var(--ad-muted)}
+#moncyAdmin .admin-trash-payload{font-family:ui-monospace,Consolas,monospace}
+#moncyAdmin :is(.admin-main,.admin-nav-scroll){scrollbar-color:#454951 transparent;scrollbar-width:thin}
+@media(max-width:600px){
+ #moncyAdmin.admin-authenticated{border-radius:0}
+ #moncyAdmin .admin-topbar{height:4.15rem}
+ #moncyAdmin .admin-page-head h3{font-size:23px}
+ #moncyAdmin .admin-welcome h3{font-size:21px}
+ #moncyAdmin .admin-nav-button{font-size:12px}
+ #moncyAdmin :is(input:not([type="checkbox"]),textarea,select){font-size:16px}
+ #moncyAdmin .intel-metric{padding:11px}
+ #moncyAdmin .intel-session-right small{font-size:10px}
+}
+</style>
 </body></html>
