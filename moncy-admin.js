@@ -314,9 +314,9 @@
   function writeForm(input){
     const draft=config(input);
     field("maintenance").checked=draft.maintenance===true;
-    const announcement=draft.announcement;field("announceEnabled").checked=announcement.enabled===true;
+    if(field("announceEnabled")){const announcement=draft.announcement;field("announceEnabled").checked=announcement.enabled===true;
     for(const k of ["id","title","body","style","mode","destination"])field("announce-"+k).value=announcement[k];
-    field("announce-steps").value=Array.isArray(announcement.steps)?announcement.steps.join("\n"):"";
+    field("announce-steps").value=Array.isArray(announcement.steps)?announcement.steps.join("\n"):"";}
     for(const key of ["welcome","quote","accent","motion","quietStart","quietEnd","hugTitle","hugBody","letterBody","letterMax","letterDays","letterEpoch","burnMessage","maintenanceMessage"])field(key).value=draft[key];
     Object.keys(cardSelectors).forEach(key=>choice("hidden",key).checked=draft.hidden.includes(key));
     reminderKinds.forEach(key=>choice("paused",key).checked=draft.paused.includes(key));
@@ -327,10 +327,11 @@
     const input={times:{},hidden:Object.keys(cardSelectors).filter(key=>choice("hidden",key).checked),
       paused:reminderKinds.filter(key=>choice("paused",key).checked),order:[...el("adminOrder").children].map(item=>item.dataset.key)};
     for(const key of ["welcome","quote","accent","motion","quietStart","quietEnd","hugTitle","hugBody","letterBody","letterEpoch","burnMessage","maintenanceMessage"])input[key]=field(key).value.trim();
-    input.announcement={enabled:field("announceEnabled").checked};
+    if(field("announceEnabled")){input.announcement={enabled:field("announceEnabled").checked};
     for(const k of ["id","title","body","style","mode","destination"])input.announcement[k]=field("announce-"+k).value.trim();
     input.announcement.id=input.announcement.id||"1";
     input.announcement.steps=field("announce-steps").value.split("\n").map(s=>s.trim()).filter(Boolean).slice(0,6).map(s=>s.slice(0,220));
+    }else{input.announcement=window.MoncyPublishedConfig?.announcement||defaults.announcement;}
     input.maintenance=field("maintenance").checked;input.letterMax=Number(field("letterMax").value);input.letterDays=Number(field("letterDays").value);
     if(!Number.isInteger(input.letterMax)||input.letterMax< -1||input.letterMax>1000||!Number.isInteger(input.letterDays)||input.letterDays<0||input.letterDays>365)throw new Error("Enter valid whole-number letter limits.");
     for(const key of Object.keys(defaults.times)){
