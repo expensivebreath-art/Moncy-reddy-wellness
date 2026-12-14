@@ -672,6 +672,7 @@ html.embedded-journal body[data-embedded-journal] :is(.mast,.journal-quick-row,.
 .page-sticker-layer>.page-sticker{position:absolute!important;left:var(--px)!important;top:var(--py)!important;transform:translate(-50%,-50%) rotate(var(--pr)) scale(var(--ps))!important;z-index:var(--pz)!important;transform-origin:center!important;margin:0!important;animation:none!important;max-width:85%;pointer-events:none}
 .page-sticker-layer>.page-sticker .studio-art:is(button){pointer-events:auto}
 .page-sticker-layer.is-decorating>.page-sticker,.keepsake-decor.is-decorating .page-sticker{pointer-events:auto;touch-action:none!important;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.keepsake-decor:not(.is-decorating) .page-sticker{touch-action:auto}
 .is-decorating .page-sticker *{touch-action:none!important}
 .is-decorating .page-sticker:active{cursor:grabbing}
 .is-decorating .page-sticker.is-selected{outline:1.5px dashed #a87553;outline-offset:5px;border-radius:5px}
@@ -759,6 +760,7 @@ function paintPageStickers(page,root,style,editable){
  function select(t){selected=t;items.forEach(x=>x.el.classList.toggle('is-selected',x===t));if(info)info.textContent=t?'Drag or pinch · adjust the selected keepsake':'Tap a sticker, then drag it anywhere on this page.';panel?.querySelectorAll('[data-selection]').forEach(b=>b.disabled=!t);}
  function refresh(){const on=editable&&!!root._decorMode;root.classList.toggle('is-decorating',on);layer.classList.toggle('is-decorating',on);if(toggle){toggle.setAttribute('aria-pressed',String(on));toggle.textContent=on?'Decorating · Done':'✧ Decorate page';}if(panel)panel.hidden=!on;if(!on)select(null);for(const t of items){if(on){t.el.tabIndex=0;t.el.setAttribute('aria-label','Arrange '+t.kind+' sticker '+(t.i+1));}else{t.el.removeAttribute('tabindex');t.el.removeAttribute('aria-label');}}}
  for(const t of items){t.el.classList.add('page-sticker');const p=placed(t);if(p)position(t,p);}
+ if(editable&&!items.length)root._decorMode=false;
  if(editable&&items.length){
  const tools=document.createElement('div');tools.className='page-decor-tools';toggle=document.createElement('button');toggle.type='button';toggle.onclick=()=>{if(turning||ink.active())return;setPageStickerMode(!root._decorMode);};const hint=document.createElement('small');hint.textContent='Move, resize & layer your keepsakes';tools.append(toggle,hint);root.prepend(tools);
  panel=document.createElement('div');panel.className='page-decor-panel';panel.hidden=true;panel.setAttribute('aria-label','Sticker arrangement controls');info=document.createElement('small');info.setAttribute('aria-live','polite');panel.append(info);document.body.append(panel);
