@@ -8,7 +8,7 @@ const bytes=v=>v==null?"—":v>=1048576?(v/1048576).toFixed(2)+" MB":(v/1024).to
 const duration=v=>Math.floor(v/60)+"m "+Math.floor(v%60)+"s";
 const sum=(a,k)=>a.reduce((n,x)=>n+Number(x[k]||0),0);
 let request,context,seq=0,data=null,page="",filter="all",days=7;
-let refreshTimer=null,inactiveOpen=false,historySort="latest",expandedSessions=new Set(),refreshing=false;
+let refreshTimer=null,inactiveOpen=true,historySort="latest",expandedSessions=new Set(),refreshing=false,sessionSearch="",sessionDuration="all";
 const roots=["intelActivity","intelConnections","intelInsights","intelSystem","intelStorage"];
 function clear(){pause();inactiveOpen=false;historySort="latest";expandedSessions.clear();seq++;data=null;for(const id of roots)el(id)?.replaceChildren();}
 function section(root,title,subtitle){const s=node("section",undefined,"admin-panel intel-card");s.append(node("h4",title));if(subtitle)s.append(node("p",subtitle,"muted"));root.append(s);return s;}
@@ -37,22 +37,38 @@ function connectionCard(r,recent){
  summary.append(icon,copy,right,node("span","⌄","intel-chevron"));card.append(summary);
  const stats=node("div",undefined,"intel-grid intel-session-stats");metric(stats,"Visible duration",duration(r.active_seconds),"Estimated");const n=Number(r.sync_ok||0)+Number(r.sync_failed||0);metric(stats,"Mean save response",n?Math.round(r.sync_ms/n)+" ms":"—",n+" observed saves");card.append(stats);
  line(card,"Session started",fmtDate(r.started_at));line(card,"Last heartbeat",fmtDate(r.last_seen));line(card,"Successful saves",r.sync_ok);line(card,"Failed saves",r.sync_failed);
+ const elapsed=Math.max(0,(Date.parse(r.last_seen)-Date.parse(r.started_at))/1000);line(card,"Observed session span",Number.isFinite(elapsed)?duration(elapsed):"—");
+ const narrative=node("section",undefined,"intel-session-report");
+ narrative.append(node("h5","Session briefing"),node("p","This "+String(r.device||"browser").toLowerCase()+" session recorded "+duration(Number(r.active_seconds)||0)+" of estimated visible time, with "+Number(r.sync_ok||0)+" successful and "+Number(r.sync_failed||0)+" failed save requests."));
+ const timeline=node("div",undefined,"intel-session-timeline");
+ for(const [label,date] of [["Website opened",r.started_at],["Last observed heartbeat",r.last_seen]]){const event=node("div",undefined,"intel-timeline-item");event.append(node("strong",label),node("small",fmtDate(date),"muted"));timeline.append(event);}
+ narrative.append(timeline,node("p","Section visits and individual actions were not collected by the existing analytics. Closing time is not known.","muted"));card.append(narrative);
  if(n){const track=node("div",undefined,"intel-track intel-sync-track"),fill=node("div",undefined,"intel-fill intel-sync-fill");fill.style.width=(100*r.sync_ok/n)+"%";track.append(fill);line(card,"Save success",(100*r.sync_ok/n).toFixed(1)+"%");card.append(track);}
  return card;
 }
 function connections(root,rows){
- controls(root,true);const now=Date.now();const filtered=rows.filter(r=>filter==="all"||r.device===filter);
+ controls(root,true);const now=Date.now();
+ const tools=node("div",undefined,"intel-session-tools");
+ const search=node("input");search.type="search";search.placeholder="Search browser, OS, date or session";search.setAttribute("aria-label","Search sessions");search.value=sessionSearch;
+ const dur=node("select");dur.setAttribute("aria-label","Visible duration");for(const [value,label] of [["all","Any duration"],["short","Under 5 minutes"],["medium","5–15 minutes"],["long","15 minutes or more"]])dur.append(new Option(label,value));dur.value=sessionDuration;
+ search.onchange=()=>{sessionSearch=search.value;render();};dur.onchange=()=>{sessionDuration=dur.value;render();};tools.append(search,dur);root.append(tools);
+ const query=sessionSearch.trim().toLowerCase();
+ const filtered=rows.filter(r=>{
+  const n=Number(r.active_seconds)||0;
+  return (filter==="all"||r.device===filter)&&(!query||[r.id,r.device,r.os,r.browser,fmtDate(r.started_at)].join(" ").toLowerCase().includes(query))&&(sessionDuration==="all"||(sessionDuration==="short"&&n<300)||(sessionDuration==="medium"&&n>=300&&n<900)||(sessionDuration==="long"&&n>=900));
+ });
  const recent=filtered.filter(r=>isRecent(r,now)).sort((a,b)=>Date.parse(b.last_seen)-Date.parse(a.last_seen));
  const inactive=filtered.filter(r=>!isRecent(r,now)).sort((a,b)=>(historySort==="latest"?1:-1)*(Date.parse(b.last_seen)-Date.parse(a.last_seen)));
  const summary=node("div",undefined,"intel-grid");root.append(summary);metric(summary,"Recently active",recent.length,"Visible heartbeat < 90 seconds");metric(summary,"Inactive sessions",inactive.length,"In selected range");
- const header=node("div",undefined,"intel-connection-heading");header.append(node("h4","Active sessions"),node("small","Latest heartbeat first · refreshes every 30s","muted"));root.append(header);
+ const header=node("div",undefined,"intel-connection-heading");header.append(node("h4","Recently active sessions"),node("small","Latest heartbeat first · refreshes every 30s","muted"));root.append(header);
  if(!recent.length)empty(root,"No recently active sessions in this range.");for(const r of recent)root.append(connectionCard(r,true));
- const history=node("details",undefined,"admin-panel intel-history");history.open=inactiveOpen;history.addEventListener("toggle",()=>{inactiveOpen=history.open;});const hs=node("summary");hs.append(node("strong","Inactive sessions"),node("span",inactive.length+" sessions","muted"),node("span","⌄","intel-chevron"));history.append(hs);
+ const history=node("details",undefined,"admin-panel intel-history");history.open=inactiveOpen;history.addEventListener("toggle",()=>{inactiveOpen=history.open;});const hs=node("summary");hs.append(node("strong","Recent session history"),node("span",inactive.length+" sessions","muted"),node("span","⌄","intel-chevron"));history.append(hs);
  const sort=node("select");sort.setAttribute("aria-label","Inactive session time order");sort.append(new Option("Latest activity first","latest"),new Option("Oldest activity first","oldest"));sort.value=historySort;sort.onchange=()=>{historySort=sort.value;inactiveOpen=true;render();};history.append(sort);
  if(!inactive.length)empty(history,"No inactive sessions in this range.");
  let previousDay="";const today=istDay.format(new Date(now)),yesterday=istDay.format(new Date(now-86400000));
  for(const r of inactive){const day=istDay.format(new Date(r.last_seen));if(day!==previousDay){history.append(node("h5",day===today?"Today":day===yesterday?"Yesterday":day,"intel-day-heading"));previousDay=day;}history.append(connectionCard(r,false));}root.append(history);
  const overview=section(root,"Session distribution","Selected range · browser sessions, not unique devices");bars(overview,group(filtered,"device"));
+ const counts=section(root,"Session summary","Calculated from the filtered, recorded sessions");line(counts,"Observed sessions",filtered.length);line(counts,"Estimated visible time",duration(sum(filtered,"active_seconds")));line(counts,"Successful saves",sum(filtered,"sync_ok"));line(counts,"Failed saves",sum(filtered,"sync_failed"));
  root.append(node("p","Times are shown in IST. Activity is estimated from visible heartbeats; inactivity does not prove that a device disconnected. One card represents a browser session, not a known person or physical device.","muted"));
 }
 function insights(root,rows){controls(root);const s=section(root,"Calculated insights","Based on recorded, opted-in sessions");const prior=data.previous,total=data.total;if(prior!=null&&total!=null)line(s,"Previous comparable period",prior+" sessions");if(prior>0&&total!=null)line(s,"Change vs previous period",((total-prior)/prior*100).toFixed(1)+"%");if(rows.length){line(s,"Most common device",group(rows,"device")[0][0]);const hours=Array(24).fill(0);for(const r of rows)hours[(new Date(Date.parse(r.started_at)+19800000)).getUTCHours()]++;line(s,"Busiest hour",hours.indexOf(Math.max(...hours))+":00 IST");}else empty(s,"Not enough recorded sessions for useful insights.");const m=data.metrics;if(m){line(s,"Archived records",m.archive_count);line(s,"Database size",bytes(m.database_bytes));}const fail=sum(rows,"sync_failed");line(s,"Save failures observed",fail);if(fail)s.append(node("p","Review the database logs for the observed save failures.","muted"));}
