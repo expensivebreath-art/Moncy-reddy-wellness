@@ -95,6 +95,8 @@
     storage:["Cloud storage","Database footprint and analytics retention."],
     revisions:["Revision history","Review published settings and restore an earlier revision."],
     trash:["Trash Bin","View, restore or permanently remove recoverable records."],
+    studios:["Management studios","Quick access to existing publishing, notifications, recovery and diagnostic tools."],
+    privacy:["Privacy centre","Manage the published privacy notice and analytics retention."],
     account:["Account security","Manage your administrator password and active sessions."]
   };
   let adminPage="overview";
@@ -112,6 +114,7 @@
     el("adminConfiguration").hidden=!configPages.has(key);
     const main=el("adminMain");if(main)main.scrollTop=0;
     if(key==="trash")showTrashReadiness();
+    if(key==="privacy")void loadPrivacyStudio();
     window.MoncyAdminIntelligence?.open(key);
   }
   // Published decorative screens are public site copy, never private records.
@@ -208,7 +211,33 @@
   }
   function updateTrashSelection(){const b=el("adminTrashBulkRestore");if(b){b.disabled=trashSelected.size===0;b.textContent="Restore selected ("+trashSelected.size+")";}}
   function applyTrashSearch(){const q=(el("adminTrashSearch")?.value||"").trim().toLowerCase(),sort=el("adminTrashSort")?.value||"newest",list=el("adminTrashList");if(!list)return;const cards=[...list.querySelectorAll(".admin-trash-card")];for(const card of cards)card.hidden=!!q&&!card.dataset.search.includes(q);cards.sort((x,y)=>sort==="oldest"?Number(x.dataset.time)-Number(y.dataset.time):sort==="title"?x.dataset.search.localeCompare(y.dataset.search):Number(y.dataset.time)-Number(x.dataset.time));for(const card of cards)list.append(card);const result=el("adminTrashSearchCount");if(result)result.textContent=cards.filter(x=>!x.hidden).length+" shown on this page";}
-  function logRecovery(action){recoveryActions.unshift({action,at:new Date().toISOString()});recoveryActions=recoveryActions.slice(0,40);const list=el("adminTrashHistory");if(list){list.replaceChildren(...recoveryActions.map(x=>row("li",x.action+" · "+trashDate(x.at))));}}
+  let auditPage=0,auditSeq=0,policyVersion=null,policySeq=0;
+  async function loadAudit(page=0){
+    const list=el("adminTrashHistory"),note=el("adminAuditStatus");if(!token||!list||!note)return;
+    const requestToken=token,seq=++auditSeq;note.textContent="Loading recovery audit…";
+    try{
+      const result=await trashRequest("recovery-audit",{page,filter:el("adminAuditFilter")?.value||""});
+      if(seq!==auditSeq||requestToken!==token||adminPage!=="trash")return;
+      auditPage=result.page;list.replaceChildren(...result.items.map(x=>{const li=row("li",null,"admin-recovery-field");li.append(row("span",x.action==="restore"?"Restored record":"Permanently removed"),row("strong",trashDate(x.occurred_at)));return li;}));
+      note.textContent=result.count?result.count+" recorded actions · page "+(auditPage+1):"No recovery actions recorded since audit logging was enabled.";
+      el("adminAuditPrev").disabled=auditPage===0;el("adminAuditNext").disabled=(auditPage+1)*result.size>=result.count;
+    }catch(error){if(seq===auditSeq&&requestToken===token)note.textContent=error.message||"Recovery audit unavailable.";}
+  }
+  function logRecovery(){void loadAudit(0);}
+  async function loadPrivacyStudio(){
+    const field=el("adminPrivacyText"),note=el("adminPrivacyStatus");if(!field||!token)return;
+    const seq=++policySeq,requestToken=token;policyVersion=null;field.disabled=true;el("adminPrivacySave").disabled=true;note.textContent="Loading published notice…";
+    try{const result=await trashRequest("policy-read");if(seq!==policySeq||requestToken!==token||adminPage!=="privacy")return;
+      field.value=result.policy_text||"";policyVersion=result.updated_at;field.disabled=false;el("adminPrivacySave").disabled=!policyVersion;note.textContent="Last updated: "+trashDate(policyVersion);
+    }catch(error){if(seq===policySeq&&requestToken===token)note.textContent=error.message;}
+  }
+  el("adminAuditRefresh")?.addEventListener("click",()=>void loadAudit(0));
+  el("adminAuditFilter")?.addEventListener("change",()=>void loadAudit(0));
+  el("adminAuditPrev")?.addEventListener("click",()=>void loadAudit(Math.max(0,auditPage-1)));
+  el("adminAuditNext")?.addEventListener("click",()=>void loadAudit(auditPage+1));
+  el("adminPrivacyReload")?.addEventListener("click",()=>void loadPrivacyStudio());
+  el("adminPrivacySave")?.addEventListener("click",()=>void run(async()=>{if(!policyVersion||!confirm("Publish this privacy notice? This does not itself change visitor consent or analytics collection."))return;await trashRequest("policy-save",{text:el("adminPrivacyText").value,expected:policyVersion});await loadPrivacyStudio();status.textContent="Privacy notice published.";},el("adminPrivacySave")));
+  el("adminPrivacyClear")?.addEventListener("click",()=>void run(async()=>{if(!confirm("Remove analytics sessions older than 30 days? Wellness records and recovery audit are not affected."))return;await trashRequest("analytics-clear",{confirm:true});status.textContent="Old analytics cleared.";},el("adminPrivacyClear")));
 
   async function trashRequest(action,data={}){
     const response=await fetch(trashEndpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,session:token,...data}),signal:AbortSignal.timeout(20000)});
@@ -274,7 +303,7 @@
       setTrashCount(null);
     }
   }
-  function showTrashReadiness(){void loadTrash(0);}
+  function showTrashReadiness(){void loadTrash(0);void loadAudit(0);}
   dialog.querySelectorAll("[data-admin-nav],[data-admin-jump]").forEach(node=>node.addEventListener("click",()=>{clearTrashDetails();navigateAdmin(node.dataset.adminNav||node.dataset.adminJump);}));
   el("adminTrashSearch")?.addEventListener("input",applyTrashSearch);
   el("adminTrashSort")?.addEventListener("change",applyTrashSearch);
@@ -318,7 +347,7 @@
   }
   function signOut(){
     window.MoncyAdminIntelligence?.clear();
-    token="";snapshot=null;recoveryActions=[];trashItems=[];trashSelected.clear();el("adminTrashHistory")?.replaceChildren();storage.write("");trashSequence++;trashPage=0;trashCategory="";setTrashCount(null);clearTrashDetails();el("adminTrashList")?.replaceChildren();dialog.classList.remove("admin-authenticated");adminPage="overview";
+    token="";snapshot=null;auditSeq++;policySeq++;policyVersion=null;if(el("adminPrivacyText"))el("adminPrivacyText").value="";recoveryActions=[];trashItems=[];trashSelected.clear();el("adminTrashHistory")?.replaceChildren();storage.write("");trashSequence++;trashPage=0;trashCategory="";setTrashCount(null);clearTrashDetails();el("adminTrashList")?.replaceChildren();dialog.classList.remove("admin-authenticated");adminPage="overview";
     el("adminWorkspace").hidden=true;el("adminLogin").hidden=false;
   }
   window.addEventListener("storage",event=>{
