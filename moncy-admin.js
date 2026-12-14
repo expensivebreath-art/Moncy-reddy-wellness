@@ -5,6 +5,7 @@
     welcome:"Moncy darling, welcome to your inner universe.",
     quote:"You only need one honest line to remember how today felt.",
     motion:"slow",accent:"",hugTitle:"",hugBody:"",letterBody:"",letterMax:1,letterDays:0,letterEpoch:"1",burnMessage:"",maintenance:false,maintenanceMessage:"",
+    announcement:{enabled:false,id:"1",title:"",body:"",style:"bloom",mode:"once",steps:[],destination:"home"},
     order:["quote","health","mind"],hidden:[],paused:[],quietStart:"",quietEnd:"",
     times:{journal:["21:00"],hydration:["11:00","15:00","19:00"],checkin:["08:00","14:00","21:00"],sleep:["22:00"]}
   };
@@ -47,7 +48,7 @@
     return result;
   };
   function config(input={}){
-    return {...defaults,...input,times:{...defaults.times,...input.times}};
+    return {...defaults,...input,times:{...defaults.times,...input.times},announcement:{...defaults.announcement,...input.announcement}};
   }
   function apply(input,verified=true){
     const value=config(input);window.MoncyPublishedConfig=value;window.MoncyPublishedConfigVerified=verified;window.MoncyApplyJournalSettings?.(value,verified);const launch=el("authView"),message=launch.querySelector(".universe-loading p"),quote=launch.querySelector(".universe-quote");
@@ -83,6 +84,7 @@
   const pageInfo={
     overview:["Overview","Your wellness space at a glance."],
     appearance:["Appearance","Personalize the journal, welcome, opening animation and maintenance mode."],
+    announcement:["Decorative screens","Create a welcome message or an update guide to show on Home."],
     layout:["Home layout","Arrange the cards that appear on the home screen."],
     notifications:["Notifications","Manage connected devices and test notification delivery."],
     schedule:["Reminder schedule","Set reminder times, quiet hours and paused categories."],
@@ -96,7 +98,7 @@
     account:["Account security","Manage your administrator password and active sessions."]
   };
   let adminPage="overview";
-  const configPages=new Set(["appearance","layout","schedule"]);
+  const configPages=new Set(["appearance","layout","schedule","announcement"]);
   function navigateAdmin(key){
     if(!pageInfo[key]||!el("adminPageTitle"))return;
     adminPage=key;
@@ -112,6 +114,39 @@
     if(key==="trash")showTrashReadiness();
     window.MoncyAdminIntelligence?.open(key);
   }
+  // Published decorative screens are public site copy, never private records.
+  const shownAnnouncements=new Set();
+  let announcementDialog=null;
+  function showAnnouncement(a,preview=false){
+    if(!a||(!a.title&&!a.body&&!(a.steps||[]).length))return;
+    if(announcementDialog?.open)return;
+    const d=row("dialog",null,"moncy-announcement");announcementDialog=d;
+    d.dataset.style=["bloom","space","burgundy","ivory"].includes(a.style)?a.style:"bloom";
+    d.setAttribute("aria-label",a.title||"A little something new");
+    const card=row("article",null,"announcement-card");
+    const art=row("div",a.style==="space"?"☾":a.style==="burgundy"?"♡":a.style==="ivory"?"✦":"❀","announcement-art");art.setAttribute("aria-hidden","true");
+    const label=row("small",preview?"ADMIN PREVIEW":"A LITTLE SOMETHING FOR YOU","announcement-kicker");
+    const title=row("h2",a.title||"Something new");
+    const body=row("p",a.body||"","announcement-copy");
+    card.append(art,label,title,body);
+    if(Array.isArray(a.steps)&&a.steps.length){const list=row("ol",null,"announcement-steps");for(const step of a.steps.slice(0,6))list.append(row("li",step));card.append(list);}
+    const actions=row("div",null,"announcement-actions");
+    const close=row("button",preview?"Close preview":"Continue to home","announcement-close");close.type="button";close.onclick=()=>d.close();actions.append(close);
+    const target=["journal","health","planner","selfcare"].includes(a.destination)?a.destination:null;
+    if(!preview&&target&&document.querySelector('[data-view="'+target+'"]')){const go=row("button","Explore "+(target==="selfcare"?"self care":target),"announcement-go");go.type="button";go.onclick=()=>{d.close();document.querySelector('[data-view="'+target+'"]')?.click();};actions.append(go);}
+    card.append(actions);d.append(card);document.body.append(d);
+    d.addEventListener("close",()=>{d.remove();announcementDialog=null;},{once:true});
+    try{d.showModal();}catch{d.remove();announcementDialog=null;return;}
+    if(!preview){shownAnnouncements.add(a.id);if(a.mode==="once")try{localStorage.setItem("moncy-announcement-seen:"+a.id,"1");}catch{}}
+  }
+  function checkAnnouncement(){
+    const a=window.MoncyPublishedConfig?.announcement;
+    if(!window.MoncyPublishedConfigVerified||!a?.enabled||!a.id||shownAnnouncements.has(a.id)||document.hidden||window.MoncyPublishedConfig?.maintenance)return;
+    const app=el("appView"),home=el("home");if(!app||app.classList.contains("hidden")||app.inert||app.hasAttribute("data-welcome-pending")||!home?.classList.contains("active-view")||document.querySelector("dialog[open]"))return;
+    if(a.mode==="once")try{if(localStorage.getItem("moncy-announcement-seen:"+a.id))return;}catch{}
+    showAnnouncement(a);
+  }
+  setInterval(checkAnnouncement,1000);
   const trashEndpoint="https://vteokpkquyqldftepxqs.supabase.co/functions/v1/moncy-wellness-trash";
   let trashPage=0,trashCategory="",trashSequence=0,trashCount=null;
   async function trashRequest(action,data={}){
@@ -279,6 +314,9 @@
   function writeForm(input){
     const draft=config(input);
     field("maintenance").checked=draft.maintenance===true;
+    const announcement=draft.announcement;field("announceEnabled").checked=announcement.enabled===true;
+    for(const k of ["id","title","body","style","mode","destination"])field("announce-"+k).value=announcement[k];
+    field("announce-steps").value=Array.isArray(announcement.steps)?announcement.steps.join("\n"):"";
     for(const key of ["welcome","quote","accent","motion","quietStart","quietEnd","hugTitle","hugBody","letterBody","letterMax","letterDays","letterEpoch","burnMessage","maintenanceMessage"])field(key).value=draft[key];
     Object.keys(cardSelectors).forEach(key=>choice("hidden",key).checked=draft.hidden.includes(key));
     reminderKinds.forEach(key=>choice("paused",key).checked=draft.paused.includes(key));
@@ -289,6 +327,10 @@
     const input={times:{},hidden:Object.keys(cardSelectors).filter(key=>choice("hidden",key).checked),
       paused:reminderKinds.filter(key=>choice("paused",key).checked),order:[...el("adminOrder").children].map(item=>item.dataset.key)};
     for(const key of ["welcome","quote","accent","motion","quietStart","quietEnd","hugTitle","hugBody","letterBody","letterEpoch","burnMessage","maintenanceMessage"])input[key]=field(key).value.trim();
+    input.announcement={enabled:field("announceEnabled").checked};
+    for(const k of ["id","title","body","style","mode","destination"])input.announcement[k]=field("announce-"+k).value.trim();
+    input.announcement.id=input.announcement.id||"1";
+    input.announcement.steps=field("announce-steps").value.split("\n").map(s=>s.trim()).filter(Boolean).slice(0,6).map(s=>s.slice(0,220));
     input.maintenance=field("maintenance").checked;input.letterMax=Number(field("letterMax").value);input.letterDays=Number(field("letterDays").value);
     if(!Number.isInteger(input.letterMax)||input.letterMax< -1||input.letterMax>1000||!Number.isInteger(input.letterDays)||input.letterDays<0||input.letterDays>365)throw new Error("Enter valid whole-number letter limits.");
     for(const key of Object.keys(defaults.times)){
@@ -312,6 +354,9 @@
     preview.querySelector("[data-preview-layout]").replaceChildren(...["insights",...draft.order].filter(key=>!draft.hidden.includes(key)).map(key=>row("li",labels[key])));
   }
   form.addEventListener("input",paintPreview);
+  el("adminAnnouncementPreview")?.addEventListener("click",()=>{
+    try{showAnnouncement(readForm().announcement,true);}catch(error){status.textContent=error.message;}
+  });
   el("adminPreviewTheme").addEventListener("change",paintPreview);
   el("adminReplay").addEventListener("click",()=>{
     const moon=el("adminPreview").querySelector(".admin-preview-moon");
