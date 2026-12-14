@@ -255,7 +255,7 @@ function syncFrame(){
  fitJournal();
  const open=journal.classList.contains('active-view')&&window.MoncyCloudReady&&ready&&!active&&welcomeResolved;
  if(open&&!wasOpen){
-   if(!frame.getAttribute('src'))frame.src='journal-hug38.html?v=keepsake-motion-3&mode=embedded';
+   if(!frame.getAttribute('src'))frame.src='journal-hug38.html?v=keepsake-motion-4&mode=embedded';
    else try{frame.contentWindow.MoncyJournalPage?.opened()}catch{}
  }
  wasOpen=open;
