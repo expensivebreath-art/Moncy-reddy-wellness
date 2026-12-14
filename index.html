@@ -534,6 +534,39 @@ body.journal-full-view.journal-writing>.petal{opacity:0!important}
 @keyframes ann-enter{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes ann-float{50%{transform:translateY(-7px) rotate(4deg)}}
 @media(prefers-reduced-motion:reduce){.moncy-announcement,.announcement-art{animation:none}}
+</style><style id="admin-control-mobile-v1">
+#moncyAdmin .admin-recovery-tools,#moncyAdmin .intel-session-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:12px 0}
+#moncyAdmin .admin-recovery-tools label{display:grid;gap:5px;font-size:12px;color:var(--ad-muted)}
+#moncyAdmin .admin-recovery-tools :is(input,select),#moncyAdmin .intel-session-tools :is(input,select){min-width:0;width:100%;box-sizing:border-box}
+#moncyAdmin .admin-recovery-visual{display:grid;gap:12px;min-width:0}
+#moncyAdmin .admin-recovery-paper{background:#f6ead6;color:#523c36;padding:20px;border-radius:16px;overflow-wrap:anywhere;font-family:Georgia,serif;box-shadow:inset 0 0 35px #a57b4a18}
+#moncyAdmin .admin-recovery-paper[data-paper=lined]{background-color:#f6ead6;background-image:repeating-linear-gradient(transparent 0 27px,#9c7b5b25 27px 28px)}
+#moncyAdmin .admin-recovery-paper[data-paper=dotted]{background-image:radial-gradient(#9c7b5b44 .8px,transparent .8px);background-size:16px 16px}
+#moncyAdmin .admin-recovery-paper :is(h3,p,small){color:inherit!important}
+#moncyAdmin .admin-recovery-copy{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}
+#moncyAdmin .admin-recovery-decor{font-size:25px;margin-top:12px}
+#moncyAdmin .admin-recovery-note{background:#ffefb6;color:#694e38;padding:12px;border-radius:6px;margin:9px 0;white-space:pre-wrap}
+#moncyAdmin .admin-recovery-fields{display:grid;gap:1px;min-width:0}
+#moncyAdmin .admin-recovery-field{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--ad-line);overflow-wrap:anywhere}
+#moncyAdmin .admin-recovery-field span{color:var(--ad-muted)}
+#moncyAdmin .admin-recovery-field strong{white-space:pre-wrap;text-align:right;overflow-wrap:anywhere}
+#moncyAdmin .admin-recovery-media{display:grid;gap:12px;min-width:0}
+#moncyAdmin .admin-recovery-attachment{margin:0;padding:10px;background:var(--ad-hover);border-radius:14px;min-width:0}
+#moncyAdmin .admin-recovery-attachment :is(img,video,audio){display:block;width:100%;max-width:100%;border-radius:10px}
+#moncyAdmin .admin-recovery-attachment img{max-height:380px;object-fit:contain}
+#moncyAdmin .admin-recovery-attachment figcaption{padding-top:8px}
+#moncyAdmin .admin-recovery-zoom{display:block;width:100%;background:none;border:0;padding:0;cursor:zoom-in}
+#moncyAdmin .admin-recovery-lightbox{position:fixed;inset:0;margin:auto;width:min(94vw,900px);max-height:92dvh;padding:12px;background:#151219;border:1px solid #726480;border-radius:16px;color:white;overflow:auto}
+#moncyAdmin .admin-recovery-lightbox img{display:block;max-width:100%;max-height:76dvh;margin:auto;object-fit:contain}
+#moncyAdmin .admin-recovery-lightbox::backdrop{background:#000c}
+#moncyAdmin .admin-recovery-technical{border:1px solid var(--ad-line);border-radius:12px;padding:12px;margin-top:12px}
+#moncyAdmin .admin-recovery-technical pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:350px;overflow:auto}
+#moncyAdmin .admin-trash-heading{align-items:flex-start}
+#moncyAdmin .admin-trash-heading input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:#a58bcf}
+#moncyAdmin .admin-trash-card[hidden]{display:none!important}
+#moncyAdmin .intel-session-report{border:1px solid var(--ad-line);padding:13px;border-radius:14px;margin:12px 0}
+#moncyAdmin .intel-session-timeline{display:grid;gap:12px;border-left:2px solid #a58bcf;padding-left:12px;margin:15px 0}
+#moncyAdmin .intel-timeline-item{display:grid;gap:4px}
 </style></head>
 <body>
 <div id="moncyJournalTransition" aria-hidden="true">
@@ -1064,10 +1097,10 @@ body[data-skin="space"] #moncyAdmin{--ad-bg:#101626;--ad-side:#141d30;--ad-card:
       </form>
       <details open class="admin-panel" data-admin-page="activity" hidden><summary>Website opens · Last 7 days</summary>
       <p id="adminOpenTotal" class="muted"></p><ol id="adminOpenDays" aria-label="Daily website opens"></ol>
-    </details><details open class="admin-panel" data-admin-page="activity" hidden><summary>Recent admin activity</summary><ul id="adminActivity"></ul></details><details open class="admin-panel" data-admin-page="revisions" hidden><summary>Published revisions</summary><ol id="adminHistory"></ol></details><details id="adminTrashSection" class="admin-panel" data-admin-page="trash" open hidden><summary>Trash Bin <span id="adminTrashCount" class="muted"></span></summary>
-      <p class="muted">Records removed with recoverable removal enabled appear here. Only authorized administrators can access this archive.</p><label class="admin-trash-filter">Category <select id="adminTrashCategory"><option value="">All categories</option></select></label><p class="muted" id="adminTrashStatus" role="status">Open or refresh to check deleted records.</p><section id="adminTrashDetail" class="admin-panel" hidden aria-label="Archived record details"></section>
+    </details><details open class="admin-panel" data-admin-page="activity" hidden><summary>Recent admin activity</summary><ul id="adminActivity"></ul></details><details open class="admin-panel" data-admin-page="revisions" hidden><summary>Published revisions</summary><ol id="adminHistory"></ol></details><details id="adminTrashSection" class="admin-panel" data-admin-page="trash" open hidden><summary>Recovery Centre <span id="adminTrashCount" class="muted"></span></summary>
+      <p class="muted">Records removed with recoverable removal enabled appear here. Only authorized administrators can access this archive.</p><label class="admin-trash-filter">Category <select id="adminTrashCategory"><option value="">All categories</option></select></label><div class="admin-recovery-tools"><label>Search this page<input type="search" id="adminTrashSearch" placeholder="Title, category or date"></label><label>Sort this page<select id="adminTrashSort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="title">Title A–Z</option></select></label></div><div class="admin-actions"><button class="btn soft small" type="button" id="adminTrashSelectAll">Select visible</button><button class="btn soft small" type="button" id="adminTrashBulkRestore" disabled>Restore selected (0)</button><span id="adminTrashSearchCount" class="muted"></span></div><p class="muted" id="adminTrashStatus" role="status">Open or refresh to check deleted records.</p><section id="adminTrashDetail" class="admin-panel" hidden aria-label="Archived record details"></section>
       <div class="admin-actions"><button type="button" id="adminTrashRefresh" class="btn soft small">Refresh</button><button type="button" id="adminTrashPrev" class="btn soft small" disabled>Previous</button><button type="button" id="adminTrashNext" class="btn soft small" disabled>Next</button></div>
-      <ul id="adminTrashList" aria-label="Deleted wellness records"></ul>
+      <ul id="adminTrashList" aria-label="Deleted wellness records"></ul><details class="admin-recovery-technical"><summary>Recovery activity · this admin sign-in</summary><p class="muted">Only actions confirmed by the service during this sign-in; not permanent audit history.</p><ul id="adminTrashHistory"></ul></details>
     </details><details open class="admin-panel" data-admin-page="account" hidden><summary>Admin account</summary>
       <form id="adminAccount" class="admin-fields">
         <label>Current password<input type="password" id="adminCurrentPassword" autocomplete="current-password" minlength="12" maxlength="128" required></label>
@@ -1079,8 +1112,8 @@ body[data-skin="space"] #moncyAdmin{--ad-bg:#101626;--ad-side:#141d30;--ad-card:
   </div>
 </dialog>
 <script src="moncy-analytics.js?v=intel-1"></script>
-<script src="moncy-admin-intelligence.js?v=connections-2"></script>
-<script src="journal-bridge-constellation-v3.js?v=keepsake-motion-4"></script><script src="moncy-admin.js?v=announcement-studio-1"></script>
+<script src="moncy-admin-intelligence.js?v=admin-control-1"></script>
+<script src="journal-bridge-constellation-v3.js?v=keepsake-motion-4"></script><script src="moncy-admin.js?v=admin-control-1"></script>
 <style id="admin-clean-ui">
 /* Admin-only design system. Main wellness skins and data are unchanged. */
 #moncyAdmin,body[data-skin="space"] #moncyAdmin{
@@ -1299,4 +1332,25 @@ update();
 })();
 </script>
 <script src="interaction-feedback.js?v=1"></script>
-</body></html>
+<style id="admin-control-ios-overrides">
+@media(max-width:600px){
+#moncyAdmin.admin-authenticated{--ad-bg:#14121a;--ad-side:#1e1927;--ad-card:#221d2b;--ad-hover:#30283b;--ad-line:#40364d;--ad-ink:#f4effa;--ad-muted:#beb1cb;--ad-accent:#ccb4f0;--ad-active:#382c48;--ad-button:#d1b9ef;--ad-button-ink:#22172d;padding:0!important;overflow:hidden;box-sizing:border-box}
+#moncyAdmin.admin-authenticated .admin-topbar{height:auto!important;min-height:48px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px!important;box-sizing:border-box}
+#moncyAdmin.admin-authenticated #adminWorkspace{height:auto!important;flex:1;min-height:0;display:flex;flex-direction:column}
+#moncyAdmin.admin-authenticated[open]{display:flex;flex-direction:column}
+#moncyAdmin .admin-main{order:0;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px 12px!important}
+#moncyAdmin .admin-sidebar{order:1;flex:none;padding-bottom:env(safe-area-inset-bottom,0px)!important;border-top:1px solid var(--ad-line);border-bottom:0;background:var(--ad-side)}
+#moncyAdmin .admin-nav-scroll nav{padding:7px 9px;gap:5px}
+#moncyAdmin .admin-nav-button{min-height:44px;padding:8px 10px;border-radius:12px}
+#moncyAdmin .admin-nav-button[aria-current=page]{background:var(--ad-active);color:var(--ad-accent)}
+#moncyAdmin :is(input:not([type=checkbox]),textarea,select){font-size:16px!important}
+#moncyAdmin .admin-panel{border-radius:16px;min-width:0}
+#moncyAdmin .admin-actions .btn,#moncyAdmin .intel-controls .btn{min-height:44px}
+#moncyAdmin .admin-recovery-tools,#moncyAdmin .intel-session-tools{grid-template-columns:1fr}
+#moncyAdmin .intel-session-copy,#moncyAdmin .intel-session-right{min-width:0;overflow-wrap:anywhere}
+#moncyAdmin .admin-trash-card .admin-actions{display:flex;flex-wrap:wrap;gap:8px}
+#moncyAdmin .admin-trash-card .admin-actions button{flex:1;min-width:90px}
+#moncyAdmin .admin-recovery-paper{padding:16px}
+#moncyAdmin .admin-config-actions{position:static!important}
+}
+</style></body></html>
