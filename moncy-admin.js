@@ -148,7 +148,68 @@
   }
   setInterval(checkAnnouncement,1000);
   const trashEndpoint="https://vteokpkquyqldftepxqs.supabase.co/functions/v1/moncy-wellness-trash";
-  let trashPage=0,trashCategory="",trashSequence=0,trashCount=null;
+  let trashPage=0,trashCategory="",trashSequence=0,trashCount=null,trashItems=[],trashSelected=new Set(),recoveryActions=[];
+  const trashDate=v=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}):"Not recorded";
+  const prettyKey=k=>({ml:"Water (ml)",createdAt:"Created",updatedAt:"Updated",body:"Entry",at:"Recorded",leafStyle:"Paper and stationery"}[k]||String(k).replace(/([a-z])([A-Z])/g,"$1 $2").replace(/[_-]/g," ").replace(/^./,x=>x.toUpperCase()));
+  function safeMedia(value,kind){
+    if(typeof value!=="string"||value.length>16000000)return "";
+    if(/^data:(?:image\/(?:png|jpeg|jpg|webp|gif|avif|heic|heif)|audio\/[a-z0-9.+-]+|video\/(?:webm|mp4|quicktime|ogg|3gpp));base64,[A-Za-z0-9+/=]+$/i.test(value)){
+      if(kind==="audio"&&/^data:video\/(webm|mp4|ogg);/i.test(value))return value.replace(/^data:video\//i,"data:audio/");
+      if(value.toLowerCase().startsWith("data:"+kind+"/"))return value;
+    }
+    try{const u=new URL(value);if(u.protocol==="https:"&&["vteokpkquyqldftepxqs.supabase.co","wyexkukpmkxoyzudawqz.supabase.co"].includes(u.hostname)&&u.pathname.startsWith("/storage/v1/object/"))return u.href;}catch{}
+    return "";
+  }
+  function renderArchivedRecord(root,record,path){
+    let r=record;if(typeof r==="string"&&/^[\[{]/.test(r.trim()))try{r=JSON.parse(r)}catch{}
+    const gallery=row("div",null,"admin-recovery-media"),seen=new Set(),blocked=[];
+    function addMedia(kind,value,label){
+      if(value&&typeof value==="object"){label=value.name||label;value=value.src||value.url||value.dataUrl||value.dataURL;}
+      if(typeof value!=="string"||!value||seen.has(value))return;seen.add(value);
+      const src=safeMedia(value,kind);if(!src){blocked.push(label||kind);return;}
+      const item=row("figure",null,"admin-recovery-attachment");
+      const m=row(kind==="image"?"img":kind);m.referrerPolicy="no-referrer";
+      if(kind==="image"){m.alt=label||"Archived photograph";m.loading="lazy";const zoom=row("button",null,"admin-recovery-zoom");zoom.type="button";zoom.setAttribute("aria-label","Enlarge archived photograph");zoom.append(m);zoom.onclick=()=>{const d=row("dialog",null,"admin-recovery-lightbox"),big=row("img");big.alt=m.alt;big.referrerPolicy="no-referrer";big.src=src;const close=row("button","Close photo","btn soft");close.type="button";close.onclick=()=>d.close();d.append(big,close);dialog.append(d);d.addEventListener("close",()=>d.remove(),{once:true});d.showModal();};item.append(zoom);}
+      else{m.controls=true;m.preload="none";if(kind==="video")m.playsInline=true;item.append(m);}
+      m.addEventListener("error",()=>{if(!item.querySelector(".admin-media-error"))item.append(row("p","Media unavailable or unsupported by this browser.","muted admin-media-error"));});
+      m.src=src;item.append(row("figcaption",label||({image:"Photograph",video:"Video",audio:"Voice recording"}[kind]),"muted"));gallery.append(item);
+    }
+    function mediaObject(v,label){if(typeof v==="string"){const k=/^data:(image|audio|video)\//i.exec(v)?.[1];if(k)addMedia(k,v,label);return;}if(!v||typeof v!=="object")return;const source=v.src||v.url||v.dataUrl||v.dataURL;const k=String(v.kind||v.type||v.mime||"").split("/")[0]||(/^data:(image|audio|video)\//i.exec(source||"")?.[1]);if(["image","audio","video"].includes(k))addMedia(k,v,label);}
+    if(typeof r==="string"){if(path==="profile.photo")addMedia("image",r,"Profile photograph");else if(/^data:/.test(r))mediaObject(r);else root.append(row("p",r,"admin-recovery-copy"));}
+    else if(r&&typeof r==="object"){
+      const isJournal=path==="journal",paper=row("article",null,isJournal?"admin-recovery-paper":"admin-recovery-record");
+      if(r.title||r.name)paper.append(row("h3",String(r.title||r.name)));
+      const mainKeys=["body","text","content","message","note","notes","description","reflection","answer"];
+      const rendered=new Set();
+      for(const k of mainKeys){if(typeof r[k]==="string"&&r[k].trim()&&!/^data:/.test(r[k])){paper.append(row("p",r[k],"admin-recovery-copy"));rendered.add(k);}}
+      const leaf=r.leafStyle;if(leaf&&typeof leaf==="object"){
+        if(["lined","dotted","blank"].includes(leaf.paper))paper.dataset.paper=leaf.paper;
+        const marks={heart:"♡",moon:"☾",flower:"❀",star:"✦",butterfly:"🦋",rose:"🌹",daisy:"🌼",lavender:"🪻",sunflower:"🌻"};
+        const decor=[...(Array.isArray(leaf.stamps)?leaf.stamps:[]),...(Array.isArray(leaf.flowers)?leaf.flowers:[])].map(k=>marks[k]).filter(Boolean);
+        if(decor.length)paper.append(row("div",decor.join("  "),"admin-recovery-decor"));
+        for(const note of (Array.isArray(leaf.notes)?leaf.notes:[]).slice(0,12))if(typeof note==="string")paper.append(row("aside",note,"admin-recovery-note"));
+        if(Array.isArray(leaf.drawing)&&leaf.drawing.length)paper.append(row("small","Drawing data retained; see technical view if not visually available.","muted"));
+      }
+      if(paper.childNodes.length)root.append(paper);
+      for(const [key,kind] of [["photos","image"],["photo","image"],["voices","audio"],["audio","audio"],["videos","video"],["video","video"]]){const value=r[key];for(const v of (Array.isArray(value)?value:[value]).slice(0,30))if(v)addMedia(kind,v,prettyKey(key));}
+      for(const k of ["media","attachments","legacy"])for(const v of (Array.isArray(r[k])?r[k]:[]).slice(0,40))mediaObject(v);
+      mediaObject(r);
+      const skip=new Set(["id","title","name","leafStyle","photos","photo","voices","audio","videos","video","media","attachments","legacy","src","url","dataUrl","dataURL",...rendered]);
+      let count=0;
+      function readable(parent,obj,depth=0){for(const [key,v] of Object.entries(obj||{})){if(count>=120||depth>3||skip.has(key)||v==null||v==="")continue;if(typeof v==="string"&&(/^data:|^blob:|^https?:/i.test(v)||v.length>4000))continue;count++;if(typeof v==="object"){const details=row("details",null,"admin-recovery-field-group");details.append(row("summary",prettyKey(key)));readable(details,v,depth+1);if(details.childNodes.length>1)parent.append(details);}else{const line=row("div",null,"admin-recovery-field");line.append(row("span",prettyKey(key)),row("strong",typeof v==="boolean"?(v?"Yes":"No"):/^(createdAt|updatedAt|uploadedAt|at|deletedAt)$/.test(key)?trashDate(v):String(v)));parent.append(line);}}}
+      const meta=row("div",null,"admin-recovery-fields");readable(meta,r);if(meta.childNodes.length){root.append(row("h4","Record details"),meta);}
+    }
+    if(gallery.childNodes.length){root.append(row("h4","Retained media"),gallery);}
+    if(blocked.length)root.append(row("p",blocked.length+" attachment(s) could not be safely previewed. External links are not loaded automatically.","muted"));
+    if(!root.childNodes.length)root.append(row("p","No readable preview is available for this record.","muted"));
+    const technical=row("details",null,"admin-recovery-technical");technical.append(row("summary","Technical view · raw JSON"));
+    technical.addEventListener("toggle",()=>{if(technical.open&&technical.childNodes.length===1){const raw=typeof record==="string"?record:JSON.stringify(record,null,2);technical.append(row("pre",raw.length>150000?raw.slice(0,150000)+"\n… large payload truncated for mobile display":raw,"admin-trash-payload"));}});
+    root.append(technical);
+  }
+  function updateTrashSelection(){const b=el("adminTrashBulkRestore");if(b){b.disabled=trashSelected.size===0;b.textContent="Restore selected ("+trashSelected.size+")";}}
+  function applyTrashSearch(){const q=(el("adminTrashSearch")?.value||"").trim().toLowerCase(),sort=el("adminTrashSort")?.value||"newest",list=el("adminTrashList");if(!list)return;const cards=[...list.querySelectorAll(".admin-trash-card")];for(const card of cards)card.hidden=!!q&&!card.dataset.search.includes(q);cards.sort((x,y)=>sort==="oldest"?Number(x.dataset.time)-Number(y.dataset.time):sort==="title"?x.dataset.search.localeCompare(y.dataset.search):Number(y.dataset.time)-Number(x.dataset.time));for(const card of cards)list.append(card);const result=el("adminTrashSearchCount");if(result)result.textContent=cards.filter(x=>!x.hidden).length+" shown on this page";}
+  function logRecovery(action){recoveryActions.unshift({action,at:new Date().toISOString()});recoveryActions=recoveryActions.slice(0,40);const list=el("adminTrashHistory");if(list){list.replaceChildren(...recoveryActions.map(x=>row("li",x.action+" · "+trashDate(x.at))));}}
+
   async function trashRequest(action,data={}){
     const response=await fetch(trashEndpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,session:token,...data}),signal:AbortSignal.timeout(20000)});
     const result=await response.json();
@@ -166,7 +227,7 @@
     if(!token||!el("adminTrashStatus"))return;
     const requestToken=token,seq=++trashSequence;
     const message=el("adminTrashStatus"),list=el("adminTrashList"),prev=el("adminTrashPrev"),next=el("adminTrashNext");
-    if(!countOnly){clearTrashDetails();message.textContent="Loading deleted records…";list.replaceChildren();prev.disabled=next.disabled=true;}
+    if(!countOnly){trashItems=[];trashSelected.clear();updateTrashSelection();clearTrashDetails();message.textContent="Loading deleted records…";list.replaceChildren();prev.disabled=next.disabled=true;}
     try{
       const result=await trashRequest("list",{page,category:countOnly?"":trashCategory});
       if(token!==requestToken||seq!==trashSequence)return;
@@ -179,9 +240,12 @@
       el("adminTrashCount").textContent=" · "+result.count;
       message.textContent=result.count?("Showing "+(result.page*result.size+1)+"–"+Math.min(result.count,(result.page+1)*result.size)+" of "+result.count+" records"):"No archived records in this category.";
       prev.disabled=result.page===0;next.disabled=(result.page+1)*result.size>=result.count;
+      trashItems=result.items;
       for(const item of result.items){
         const li=row("li",null,"admin-trash-card"),heading=row("div",null,"admin-trash-heading"),info=row("div",null,"admin-trash-info");
-        info.append(row("small",item.category,"admin-eyebrow"),row("strong",item.title),row("p","Removed "+new Date(item.deletedAt).toLocaleString(),"muted"));
+        li.dataset.search=(item.title+" "+item.category+" "+trashDate(item.deletedAt)).toLowerCase();li.dataset.time=String(Date.parse(item.deletedAt)||0);
+        const select=row("input");select.type="checkbox";select.setAttribute("aria-label","Select archived record");select.onchange=()=>{if(select.checked)trashSelected.add(item.id);else trashSelected.delete(item.id);updateTrashSelection();};
+        heading.append(select);info.append(row("small",item.category,"admin-eyebrow"),row("strong",item.title),row("p","Removed "+trashDate(item.deletedAt),"muted"));
         heading.append(info);li.append(heading);
         const actions=row("div",null,"admin-actions");
         actions.append(trashButton("View",async()=>{
@@ -189,20 +253,20 @@
           if(token!==requestToken||adminPage!=="trash")return;
           const detail=el("adminTrashDetail");if(!detail)return;
           detail.replaceChildren(row("h4",item.category+" · "+item.title),row("p","Removed "+new Date(item.deletedAt).toLocaleString(),"muted"));
-          const pre=row("pre",typeof value.record==="string"?value.record:JSON.stringify(value.record,null,2),"admin-trash-payload");
+          const visual=row("div",null,"admin-recovery-visual");renderArchivedRecord(visual,value.record,value.path||item.path);
           const close=row("button","Close details","btn soft small");close.type="button";close.onclick=clearTrashDetails;
-          detail.append(pre,close);detail.hidden=false;detail.scrollIntoView({block:"nearest"});
+          detail.append(visual,close);detail.hidden=false;detail.scrollIntoView({block:"nearest"});
         }),trashButton("Restore",async()=>{
           if(!confirm("Restore this archived record to its original section?"))return;
-          await trashRequest("restore",{id:item.id});
+          await trashRequest("restore",{id:item.id});logRecovery("Record restored");
           await loadTrash(trashPage);status.textContent="Record restored.";
         }),trashButton("Delete forever",async()=>{
           if(!confirm("Permanently delete this archived record? It cannot be restored from the Trash Bin. Separate media files or backups may still exist."))return;
-          await trashRequest("purge",{id:item.id,confirm:true});
+          await trashRequest("purge",{id:item.id,confirm:true});logRecovery("Archived record permanently removed");
           await loadTrash(trashPage);status.textContent="Archived record permanently removed.";
         },true));
         li.append(actions);list.append(li);
-      }
+      }applyTrashSearch();
     }catch(error){
       if(token!==requestToken||seq!==trashSequence)return;
       if(error.status===401){signOut();status.textContent=error.message;return;}
@@ -212,6 +276,10 @@
   }
   function showTrashReadiness(){void loadTrash(0);}
   dialog.querySelectorAll("[data-admin-nav],[data-admin-jump]").forEach(node=>node.addEventListener("click",()=>{clearTrashDetails();navigateAdmin(node.dataset.adminNav||node.dataset.adminJump);}));
+  el("adminTrashSearch")?.addEventListener("input",applyTrashSearch);
+  el("adminTrashSort")?.addEventListener("change",applyTrashSearch);
+  el("adminTrashSelectAll")?.addEventListener("click",()=>{for(const card of el("adminTrashList").querySelectorAll(".admin-trash-card:not([hidden])")){const checkbox=card.querySelector('input[type="checkbox"]');checkbox.checked=true;checkbox.onchange();}});
+  el("adminTrashBulkRestore")?.addEventListener("click",()=>void run(async()=>{const ids=[...trashSelected];if(!ids.length||!confirm("Restore "+ids.length+" selected records?"))return;let restored=0,failed=0;for(const id of ids){try{await trashRequest("restore",{id});restored++;}catch(error){failed++;if(error.status===401)break;}}logRecovery(restored+" records restored; "+failed+" failed");await loadTrash(trashPage);status.textContent=restored+" restored; "+failed+" failed. Conflicts or missing parent records may need individual attention.";},el("adminTrashBulkRestore")));
   el("adminTrashRefresh")?.addEventListener("click",()=>void loadTrash(trashPage));
   el("adminTrashPrev")?.addEventListener("click",()=>void loadTrash(Math.max(0,trashPage-1)));
   el("adminTrashNext")?.addEventListener("click",()=>void loadTrash(trashPage+1));
@@ -250,7 +318,7 @@
   }
   function signOut(){
     window.MoncyAdminIntelligence?.clear();
-    token="";snapshot=null;storage.write("");trashSequence++;trashPage=0;trashCategory="";setTrashCount(null);clearTrashDetails();el("adminTrashList")?.replaceChildren();dialog.classList.remove("admin-authenticated");adminPage="overview";
+    token="";snapshot=null;recoveryActions=[];trashItems=[];trashSelected.clear();el("adminTrashHistory")?.replaceChildren();storage.write("");trashSequence++;trashPage=0;trashCategory="";setTrashCount(null);clearTrashDetails();el("adminTrashList")?.replaceChildren();dialog.classList.remove("admin-authenticated");adminPage="overview";
     el("adminWorkspace").hidden=true;el("adminLogin").hidden=false;
   }
   window.addEventListener("storage",event=>{
