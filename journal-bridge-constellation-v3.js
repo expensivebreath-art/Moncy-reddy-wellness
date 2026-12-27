@@ -45,7 +45,7 @@ async function mutate(action,r,previous,expectedRecovery){
   // Refresh first, so an edit or burn never silently overwrites a newer cloud record.
   await saveQueue;
   if(saveInProgress)return false;
-  await refreshSharedState();
+  await refreshSharedState(false,true);
   if(active||saveInProgress)return false;
   if(action==='burn'){const policy=await recoveryStatus();if(policy===null||policy!==expectedRecovery)return false;}
   if(active||saveInProgress)return false;
@@ -63,7 +63,7 @@ async function mutate(action,r,previous,expectedRecovery){
    next=old?before.map(x=>x===old?newItem:x):[...before,newItem];
   }
   state.journal=next;
-  const ok=await saveState(undefined,{quiet:true});
+  const ok=await saveState(undefined,{quiet:true,journalMutation:{id:r.id,action,existing:!!old,expectedRecovery}});
   if(!ok&&state.journal===next)state.journal=before;
   return !!ok;
  }catch(e){console.warn('Journal cloud operation could not complete',e);return false}

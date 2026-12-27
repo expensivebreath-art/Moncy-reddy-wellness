@@ -21,8 +21,13 @@ async function loadState(){
   if(!data){const {error:insertError}=await client.from('wellness_state').upsert({id:1,state:blankState(),updated_at:new Date().toISOString()},{onConflict:'id',ignoreDuplicates:true});if(insertError)throw insertError;({data,error}=await client.from('wellness_state').select('state,updated_at').eq('id',1).single());if(error)throw error;}
   state=normalizeState(data?.state);confirmedState=JSON.parse(JSON.stringify(state));rememberRecords();lastAppliedUpdatedAt=data?.updated_at||null;
 }
-async function refreshSharedState(force=false){
+async function refreshSharedState(force=false,checkVersionOnly=false){
   if(!client)return;
+  if(checkVersionOnly&&!force&&lastAppliedUpdatedAt){
+    const {data:version,error:versionError}=await client.from('wellness_state').select('updated_at').eq('id',1).maybeSingle();
+    if(versionError)throw versionError;
+    if(version?.updated_at===lastAppliedUpdatedAt)return;
+  }
   const {data,error}=await client.from('wellness_state').select('state,updated_at').eq('id',1).maybeSingle();
   if(error)throw error;
   if(data&&(force||data.updated_at!==lastAppliedUpdatedAt)){state=normalizeState(data.state);confirmedState=JSON.parse(JSON.stringify(state));rememberRecords();lastAppliedUpdatedAt=data.updated_at;renderAll();applyMoodAmbience();applyAppearance(state.preferences?.appearance||'light');window.applyMoncySkin?.(state.preferences?.skin||'blush');window.applyThemeCursor?.();}
@@ -178,11 +183,30 @@ let saveEpoch=0;
 async function recoverFailedSave(){
  try{await refreshSharedState(true);}catch(e){console.warn('Cloud refresh unavailable; showing last confirmed data',e);if(confirmedState){state=normalizeState(JSON.parse(JSON.stringify(confirmedState)));try{renderAll();applyMoodAmbience();applyAppearance(state.preferences?.appearance||'light');window.applyMoncySkin?.(state.preferences?.skin||'blush')}catch(err){console.warn('Recovery render failed',err)}}}
 }
+// A record-only save is safe only when the resulting snapshot matches that one journal mutation.
+function journalSaveArguments(snapshot,baseline,mutation){
+  if(!mutation||!baseline||!Array.isArray(baseline.journal)||!Array.isArray(snapshot.journal)||
+     typeof mutation.id!=='string'||!mutation.id||typeof mutation.existing!=='boolean'||
+     !['save','bookmark','burn'].includes(mutation.action))return null;
+  const matches=record=>record?.id!=null&&String(record.id)===mutation.id;
+  const previous=baseline.journal.filter(matches),updated=snapshot.journal.filter(matches);
+  const removing=mutation.action==='burn';
+  if(previous.length!==Number(mutation.existing)||updated.length!==(removing?0:1))return null;
+  if((removing||mutation.action==='bookmark')&&!mutation.existing)return null;
+  if(removing&&typeof mutation.expectedRecovery!=='boolean')return null;
+  const entry=removing?null:updated[0];
+  const journal=removing?baseline.journal.filter(record=>!matches(record)):
+    mutation.existing?baseline.journal.map(record=>matches(record)?entry:record):[...baseline.journal,entry];
+  if(JSON.stringify(snapshot)!==JSON.stringify({...baseline,journal}))return null;
+  return {p_entry_id:mutation.id,p_entry:entry,p_existing:mutation.existing,
+    p_expected_recovery:removing?mutation.expectedRecovery:null};
+}
 async function saveState(control,options={}){
  if(window.MoncyMaintenance?.active)return false;
  const op=options.quiet?null:saveFeedback.begin(control);const fail=()=>{if(op)saveFeedback.end(op,false);return false;};
  if(!client)return fail();
  stampNewRecords();const snapshot=JSON.parse(JSON.stringify(state));
+ const journalArgs=journalSaveArguments(snapshot,confirmedState,options.journalMutation);
  const epoch=saveEpoch,base=lastAppliedUpdatedAt;
  saveQueue=saveQueue.then(async()=>{
    if(window.MoncyMaintenance?.active||epoch!==saveEpoch)return fail();
@@ -191,7 +215,11 @@ async function saveState(control,options={}){
    if(base!==lastAppliedUpdatedAt&&lastAppliedUpdatedAt!==lastLocalSaveVersion){saveEpoch++;await recoverFailedSave();toast("Data changed on another device. Please try again.");return fail();}
    saveInProgress=true;
    const syncStarted=performance.now();
-   const {data:updatedAt,error}=await client.rpc("moncy_save_wellness",{p_state:snapshot,p_expected:lastAppliedUpdatedAt,p_recoverable:true});
+   const fullSave=()=>client.rpc("moncy_save_wellness",{p_state:snapshot,p_expected:lastAppliedUpdatedAt,p_recoverable:true});
+   let result=journalArgs?await client.rpc("moncy_save_journal",{...journalArgs,p_expected:lastAppliedUpdatedAt}):await fullSave();
+   // Older deployments may lack the new RPC. A missing-function response confirms no journal write ran.
+   if(journalArgs&&result.error?.code==='PGRST202')result=await fullSave();
+   const {data:updatedAt,error}=result;
    window.MoncyAnalytics?.sync(!error&&!!updatedAt,performance.now()-syncStarted);
    saveInProgress=false;
    if(error||!updatedAt){
