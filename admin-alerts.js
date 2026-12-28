@@ -161,13 +161,21 @@
   }
   async function register(control){await work(control,async()=>{
     if(!snapshot?.vapidPublic)throw new Error('Reload Admin Alerts first.');
-    if(!isSecureContext||!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window))throw new Error('This browser cannot receive background Admin alerts.');
     const apple=/iPhone|iPad|iPod/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-    if(apple&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches)throw new Error('On iPhone or iPad, add the wellness site to your Home Screen and open it from its icon before registering Admin alerts.');
+    if(apple&&!navigator.standalone&&!window.matchMedia('(display-mode: standalone)').matches)throw new Error('On iPhone or iPad, open this site in Safari, choose Share → Add to Home Screen, then open it from its Home Screen icon to register Admin alerts.');
+    if(!window.isSecureContext)throw new Error('Open Moncy Wellness using its HTTPS website address to enable Admin alerts.');
+    if(typeof window.Notification?.requestPermission!=='function')throw new Error(apple?'Notification permission is unavailable. Use the installed Moncy Wellness web app on iOS/iPadOS 16.4 or later.':'This browser does not provide notification permission. Open Moncy Wellness in Chrome, Edge, Firefox or Safari outside an in-app or private browser.');
+    if(typeof navigator.serviceWorker?.register!=='function')throw new Error('This browser does not allow background service workers. Open Moncy Wellness in a regular browser window or its installed web app.');
     const name=byId('adminAlertDeviceName').value.trim();if(!name)throw new Error('Enter a name for this Admin device.');
-    if(await Notification.requestPermission()!=='granted')throw new Error('Allow browser notifications before registering the Admin device.');
-    const registration=await adminWorker();
-    const subscription=await registration.pushManager.getSubscription()||await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeKey(snapshot.vapidPublic)});
+    const permission=window.Notification.permission==='default'?await window.Notification.requestPermission():window.Notification.permission;
+    if(permission!=='granted')throw new Error(permission==='denied'?(apple?'Notifications are blocked. Open iPhone or iPad Settings → Notifications → Moncy Wellness and allow notifications.':'Notifications are blocked. Allow notifications for this website in your browser settings, then retry.'):'Tap Register this device and choose Allow when the notification request appears.');
+    let registration;
+    try{registration=await adminWorker();}catch(error){throw new Error(`The Admin notification worker could not start (${error.name||'error'}). Reload the web app and try again.`);}
+    const pushManager=registration.pushManager;
+    if(typeof pushManager?.getSubscription!=='function'||typeof pushManager?.subscribe!=='function')throw new Error(apple?'Background push is unavailable inside this web app. Check that Moncy Wellness opens as a Home Screen web app on iOS/iPadOS 16.4 or later.':'Background push is unavailable for this browser. In Brave, enable Use Google Services for Push Messaging in Privacy and Security; otherwise try a regular browser window.');
+    let subscription;
+    try{subscription=await pushManager.getSubscription()||await pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeKey(snapshot.vapidPublic)});}
+    catch(error){throw new Error(`Background push registration failed (${error.name||'error'}). Check this web app’s notification permission and try again.`);}
     const result=await request('register',{id:localId()||crypto.randomUUID(),name,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Kolkata',subscription:subscription.toJSON()});
     rememberId(result.id);await load();status('This browser is registered for Admin alerts. Select its notification categories below.');
   });}
