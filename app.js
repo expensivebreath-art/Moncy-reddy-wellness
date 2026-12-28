@@ -239,10 +239,18 @@ let lastLocalSaveVersion=null;
 function setStorageStatus(){const el=$('settingsStorageStatus');if(el)el.textContent=cloudConfigured?'Connecting…':'Not configured';}
 function showApp(){ window.MoncyCloudReady=true;$('authView').classList.add('hidden');$('appView').classList.remove('hidden');setStorageStatus();$('todayLabel').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});applyAppearance(state.preferences?.appearance||'light');window.applyMoncySkin?.(state.preferences?.skin||'blush');renderAll();applyMoodAmbience();subscribeSharedState();window.MoncyNotifications?.loaded();window.dispatchEvent(new Event('moncy-cloud-ready'));}
 function showAuth(message=''){ window.MoncyCloudReady=false;$('appView').classList.add('hidden');$('authView').classList.remove('hidden');if(message)$('authMessage').textContent=message; }
+let adminConnectionReportPending=false;
+function reportAdminConnectionFailure(){
+  if(!navigator.onLine){adminConnectionReportPending=true;return}
+  adminConnectionReportPending=false;
+  fetch('https://vteokpkquyqldftepxqs.supabase.co/functions/v1/moncy-admin-alerts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'connection-report'}),keepalive:true}).catch(()=>{adminConnectionReportPending=true;});
+}
+window.addEventListener('offline',()=>{adminConnectionReportPending=true});
+window.addEventListener('online',()=>{if(adminConnectionReportPending)reportAdminConnectionFailure()});
 async function start(){
-  if(!cloudConfigured){$('connectionTitle').textContent='Cloud setup needed';showAuth('Supabase could not load. Check your internet connection and supabase-config.js.');return}
+  if(!cloudConfigured){reportAdminConnectionFailure();$('connectionTitle').textContent='Cloud setup needed';showAuth('Supabase could not load. Check your internet connection and supabase-config.js.');return}
   $('connectionTitle').textContent='Connecting to your shared space';
-  try{await loadState();showApp()}catch(e){$('connectionTitle').textContent='Database setup needed';showAuth('Run supabase-setup.sql in the Supabase SQL Editor for this project, then refresh. Details: '+e.message)}
+  try{await loadState();showApp()}catch(e){reportAdminConnectionFailure();$('connectionTitle').textContent='Database setup needed';showAuth('Run supabase-setup.sql in the Supabase SQL Editor for this project, then refresh. Details: '+e.message)}
 }
 function switchView(id){const commit=()=>{document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active-view',v.id===id));document.querySelectorAll('.nav-item[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===id));window.scrollTo({top:0,behavior:id==='journal'?'instant':'smooth'})};if(window.MoncyJournalTransition?.(id,commit))return;commit()}
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view)));document.querySelectorAll('[data-goto]').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.goto)));
@@ -415,4 +423,5 @@ window.applyThemeCursor=()=>{
   });
   window.applyThemeCursor?.();
 })();
+
 

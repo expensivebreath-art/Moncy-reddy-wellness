@@ -87,6 +87,7 @@
     announcement:["Decorative screens","Create a welcome message or an update guide to show on Home."],
     layout:["Home layout","Arrange the cards that appear on the home screen."],
     notifications:["Notifications","Manage connected devices and test notification delivery."],
+    adminAlerts:["Admin Alerts","Choose activity notifications and their dedicated Admin devices."],
     schedule:["Reminder schedule","Set reminder times, quiet hours and paused categories."],
     activity:["Activity analytics","Graphical traffic and database save measurements."],
     connections:["Connection activity","Expandable opted-in browser session cards."],
@@ -99,7 +100,7 @@
     privacy:["Privacy centre","Manage the published privacy notice and analytics retention."],
     account:["Account security","Manage your administrator password and active sessions."]
   };
-  let adminPage="overview";
+  let adminPage=new URLSearchParams(location.search).get("adminAlerts")==="1"?"adminAlerts":"overview";
   const configPages=new Set(["appearance","layout","schedule","announcement"]);
   function navigateAdmin(key){
     if(!pageInfo[key]||!el("adminPageTitle"))return;
@@ -116,6 +117,7 @@
     if(key==="trash")showTrashReadiness();
     if(key==="privacy")void loadPrivacyStudio();
     window.MoncyAdminIntelligence?.open(key);
+    if(key==="adminAlerts")window.MoncyAdminAlerts?.open(()=>token);
   }
   // Published decorative screens are public site copy, never private records.
   const shownAnnouncements=new Set();
@@ -347,6 +349,7 @@
   }
   function signOut(){
     window.MoncyAdminIntelligence?.clear();
+    window.MoncyAdminAlerts?.clear();
     token="";snapshot=null;auditSeq++;policySeq++;policyVersion=null;if(el("adminPrivacyText"))el("adminPrivacyText").value="";recoveryActions=[];trashItems=[];trashSelected.clear();el("adminTrashHistory")?.replaceChildren();storage.write("");trashSequence++;trashPage=0;trashCategory="";setTrashCount(null);clearTrashDetails();el("adminTrashList")?.replaceChildren();dialog.classList.remove("admin-authenticated");adminPage="overview";
     el("adminWorkspace").hidden=true;el("adminLogin").hidden=false;
   }
@@ -548,6 +551,10 @@
       if(remember&&!persisted)status.textContent="Signed in, but this browser blocked remembering your session.";
     },el("adminSignIn"));
   });
+  if(new URLSearchParams(location.search).get("adminAlerts")==="1"){
+    const openFromAlert=()=>{if(!dialog.open)el("openMoncyAdmin")?.click();};
+    if(window.MoncyCloudReady)queueMicrotask(openFromAlert);else window.addEventListener("moncy-cloud-ready",openFromAlert,{once:true});
+  }
   el("adminSignOut").addEventListener("click",()=>void run(async()=>{await request("admin-logout");signOut();await showLogin();}));
   el("adminTestAll").addEventListener("click",()=>void run(()=>sendTest(null),el("adminTestAll")));
   el("adminSaveDraft").addEventListener("click",()=>void run(async()=>{
@@ -572,3 +579,4 @@
     },event.submitter);
   });
 })();
+
