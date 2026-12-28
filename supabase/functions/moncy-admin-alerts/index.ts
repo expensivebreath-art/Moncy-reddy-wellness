@@ -8,7 +8,7 @@ const cors = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Head
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
-const eventKinds = new Set(["session_new", "session_long", "session_end", "session_returning", "session_new_profile", "journal_new", "journal_edit", "journal_burn", "journal_restore", "mood", "planner", "goal", "save_failure", "connection_failure", "delivery_failure", "device_registered", "daily_summary"]);
+const eventKinds = new Set(["session_new", "session_long", "session_end", "session_returning", "session_new_profile", "journal_new", "journal_edit", "journal_burn", "journal_restore", "journal_keyword", "mood", "planner", "goal", "save_failure", "connection_failure", "delivery_failure", "device_registered", "daily_summary"]);
 
 function equal(a: string, b: string) {
   if (!a || !b || a.length !== b.length) return false;
@@ -87,7 +87,7 @@ async function adminLoad() {
     db.from("moncy_admin_alert_delivery").select("status,attempts,last_error,finished_at,event:moncy_admin_alert_event!inner(kind,title,body,created_at),device:moncy_admin_alert_device(name)").order("queued_at", { ascending: false }).limit(50)
   ]);
   if ([devices, routes, history].some(result => result.error)) return reply({ error: "Admin Alerts data unavailable" }, 503);
-  return reply({ devices: devices.data, routes: routes.data, history: history.data, vapidPublic: c.vapid_public, revision: c.revision, sessionMinutes: c.session_minutes, longMinutes: c.long_minutes, idleMinutes: c.idle_minutes, summaryTime: String(c.summary_time).slice(0, 5) });
+  return reply({ devices: devices.data, routes: routes.data, history: history.data, vapidPublic: c.vapid_public, revision: c.revision, journalKeywords: c.journal_keywords || [], sessionMinutes: c.session_minutes, longMinutes: c.long_minutes, idleMinutes: c.idle_minutes, summaryTime: String(c.summary_time).slice(0, 5) });
 }
 
 function cleanTime(value: unknown) { return value === null || value === "" ? null : typeof value === "string" && clock.test(value) ? value : undefined; }
@@ -129,7 +129,16 @@ async function saveRules(body: any) {
     if (keys.has(key)) return reply({ error: "Duplicate alert route" }, 400);
     keys.add(key);
   }
-  const result = await db.rpc("moncy_admin_alert_save_rules", { p_expected: body.revision, p_routes: body.routes, p_session: body.sessionMinutes, p_long: body.longMinutes, p_idle: body.idleMinutes, p_summary: body.summaryTime });
+  let keywords: string[] | null = null;
+  if (body.journalKeywords !== undefined) {
+    if (!Array.isArray(body.journalKeywords) || body.journalKeywords.length > 50 || body.journalKeywords.some((word: unknown) => typeof word !== "string" || !word.trim() || [...word.trim()].length > 80)) return reply({ error: "Enter up to 50 custom words or phrases, each 1–80 characters." }, 400);
+    const entered: string[] = body.journalKeywords.map((word: string) => word.trim());
+    const normalized = entered.map(word => word.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim());
+    if (normalized.some(word => !word) || new Set(normalized).size !== entered.length) return reply({ error: "Enter unique words or phrases." }, 400);
+    if (!entered.length && body.routes.some((route: any) => route.kind === "journal_keyword")) return reply({ error: "Enter a keyword before enabling keyword alerts." }, 400);
+    keywords = entered;
+  }
+  const result = await db.rpc("moncy_admin_alert_save_rules_with_keywords", { p_expected: body.revision, p_routes: body.routes, p_session: body.sessionMinutes, p_long: body.longMinutes, p_idle: body.idleMinutes, p_summary: body.summaryTime, p_keywords: keywords });
   return result.error ? reply({ error: result.error.code === "40001" ? "Alert settings changed. Reload and retry." : "Could not save alert settings" }, result.error.code === "40001" ? 409 : 503) : reply({ revision: result.data });
 }
 

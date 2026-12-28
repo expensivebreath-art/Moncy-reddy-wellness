@@ -14,7 +14,8 @@
       ['journal_new','New journal entry','New journal · A wonderful day'],
       ['journal_edit','Journal edited','Journal updated · A wonderful day'],
       ['journal_burn','Page burned','Journal page burned · A wonderful day'],
-      ['journal_restore','Page restored','Journal restored · A wonderful day']
+      ['journal_restore','Page restored','Journal restored · A wonderful day'],
+      ['journal_keyword','Journal keyword detected','Journal keyword detected · Title: My day · Matched: stress']
     ]},
     {name:'Wellness activity',events:[
       ['mood','Mood check-in','A state-of-mind entry was saved.'],
@@ -77,6 +78,23 @@
     }
   }
 
+  function renderKeywords(row){
+    const box=element('div','','admin-alert-keywords');
+    box.append(element('strong','Custom words and phrases'),element('p','Enter one word or phrase per box. New entries and edits that introduce a match can trigger this alert.','muted'));
+    const fields=element('div','','admin-alert-keyword-fields');
+    const addKeyword=value=>{
+      if(fields.children.length>=50)return;
+      const line=element('div','','admin-alert-keyword-line');
+      const word=input('text',value,'e.g. stress');word.maxLength=80;word.dataset.alertKeyword='1';word.setAttribute('aria-label','Custom journal word or phrase');
+      const remove=button('Remove',()=>{line.remove();if(!fields.children.length)addKeyword('');});
+      line.append(word,remove);fields.append(line);
+    };
+    const keywords=snapshot.journalKeywords||[];
+    (keywords.length?keywords:['','','']).forEach(addKeyword);
+    box.append(fields,button('Add another word or phrase',()=>addKeyword('')));
+    row.append(box);
+  }
+
   function renderRoutes(){
     const host=byId('adminAlertRoutes');host.replaceChildren();
     const devices=snapshot.devices||[],routes=snapshot.routes||[];
@@ -104,7 +122,9 @@
           detail.disabled=!select.checked;select.addEventListener('change',()=>{detail.disabled=!select.checked;});
           line.append(target,detailLabel);routing.append(line);
         }
-        toggle.addEventListener('change',()=>{routing.hidden=!toggle.checked;});row.append(routing);card.append(row);
+        toggle.addEventListener('change',()=>{routing.hidden=!toggle.checked;});row.append(routing);
+        if(kind==='journal_keyword')renderKeywords(row);
+        card.append(row);
       }
       host.append(card);
     }
@@ -139,9 +159,16 @@
     }
     return routes;
   }
+  function getKeywords(){
+    const keywords=[...byId('adminAlertRoutes').querySelectorAll('[data-alert-keyword]')].map(field=>field.value.trim()).filter(Boolean);
+    const normalized=keywords.map(word=>word.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim());
+    if(keywords.length>50||keywords.some(word=>[...word].length>80)||normalized.some(word=>!word)||new Set(normalized).size!==keywords.length)throw new Error('Enter up to 50 unique words or phrases, each 1–80 characters.');
+    return keywords;
+  }
   async function save(control){await work(control,async()=>{
     if(!snapshot)throw new Error('Reload Admin Alerts first.');
-    const rules={revision:snapshot.revision,routes:getRoutes(),sessionMinutes:Number(byId('adminAlertSessionMinutes').value),longMinutes:Number(byId('adminAlertLongMinutes').value),idleMinutes:Number(byId('adminAlertIdleMinutes').value),summaryTime:byId('adminAlertSummaryTime').value};
+    const rules={revision:snapshot.revision,routes:getRoutes(),journalKeywords:getKeywords(),sessionMinutes:Number(byId('adminAlertSessionMinutes').value),longMinutes:Number(byId('adminAlertLongMinutes').value),idleMinutes:Number(byId('adminAlertIdleMinutes').value),summaryTime:byId('adminAlertSummaryTime').value};
+    if(rules.routes.some(route=>route.kind==='journal_keyword')&&!rules.journalKeywords.length)throw new Error('Enter at least one custom word or phrase before enabling keyword alerts.');
     if(!Number.isInteger(rules.sessionMinutes)||rules.sessionMinutes<1||rules.sessionMinutes>120||!Number.isInteger(rules.longMinutes)||rules.longMinutes<rules.sessionMinutes||rules.longMinutes>480||!Number.isInteger(rules.idleMinutes)||rules.idleMinutes<1||rules.idleMinutes>120||!/^\d\d:\d\d$/.test(rules.summaryTime))throw new Error('Check the session durations and summary time.');
     await request('save-rules',rules);await load();status('Admin alert selections saved.');
   });}
